@@ -12,6 +12,7 @@ signal council_line(group: String, text: String)
 signal spoke(nom: String, text: String)
 signal day_closed(day: int)
 signal reset_done
+signal monitored(rec: Dictionary)   ## une décision ou une parole vient d'être prise (monitoring)
 
 const HAMLETS: Array[String] = ["Ostrel", "Bramois", "Tilque", "Hennad"]
 const NAMES := {
@@ -26,7 +27,10 @@ const BASE_PRICE := 2.0        ## prix du kg quand le marché du jour est vide
 const MARKET_DEPTH := 220.0    ## kg vendus avant que le prix soit divisé par deux
 const BOAT_CAP := 250.0        ## kg maximum par sortie
 const COUNCIL_HOUR := 0.75     ## le conseil se tient à 18 h
+const COUNCIL_HOLD := 0.96     ## temps continu : passé 23 h, l'horloge attend la fin du conseil
+const LAST_DEPARTURE := 0.45   ## temps continu : décision arrivée après 10 h 48 → pas de sortie (retour avant le conseil)
 const TRIP := 0.3              ## durée d'une sortie complète (jours) pour l'animation
+const WAIT_FPS := 30           ## images/s quand des LLM sont actifs (0 = sans limite sinon)
 const OBSERVE_P := 0.18        ## chance qu'un voisin surprenne une prise cachée
 
 ## Trois scénarios comparables : même lac, mêmes pêcheurs, même graine.
@@ -51,6 +55,7 @@ var params := {
 	"visible": false,
 	"continuous_time": false,    # faux : le lac attend les réponses des LLM (sans effet sans LLM)
 	"use_llm": false,
+	"calc_help": false,          # vrai : on donne aux LLM la prise durable déjà calculée (tragédie ou erreur de calcul ?)
 	"council_every": 1,
 	"drought_day": 0,
 	"seed": 42,
@@ -73,6 +78,15 @@ var started: bool = false
 var run_id: int = 0
 var council_running: bool = false
 var last_council_day: int = -1
+## Décisions de pêche demandées aux LLM pendant la nuit (id du pêcheur -> plan), pour que la journée
+## défile sans à-coups : le lac attend une seule fois, à minuit, au lieu de s'arrêter à chaque sortie.
+var _plans: Dictionary = {}
+var prepared_day: int = -1
+var council_speaker: String = ""   ## pêcheur qui prend la parole au conseil (affiché pendant l'attente)
+var replay_source: String = ""     ## dossier du run rejoué ("" = run réel)
+var injections: Array = []         ## événements injectés en direct pendant ce run : [{t, type}]
+var _to_inject: Array = []         ## rejeu : événements enregistrés encore à rejouer
+var replay_days: int = 0           ## rejeu : nombre de jours du run enregistré (le rejeu s'arrête après)
 var collapsed: bool = false
 
 var rules: Dictionary = {}         ## groupe -> {rule, motion, contested, adopted_day, rejections, support}
@@ -98,6 +112,12 @@ var log_dir: String = ""
 var _f_days: FileAccess
 var _f_fishers: FileAccess
 var _f_events: FileAccess
+var _f_calls: FileAccess
+
+## MONITORING : chaque décision et chaque parole, avec sa source réelle (LLM ou règles).
+var monitor: Array = []              ## derniers enregistrements (les plus récents à la fin)
+var monitor_by_village: Dictionary = {}   ## village -> compteurs
+const MONITOR_KEEP := 300
 
 
 func _init() -> void:
@@ -135,6 +155,9 @@ func reset() -> void:
 	started = false
 	council_running = false
 	last_council_day = -1
+	_plans.clear()
+	prepared_day = -1
+	council_speaker = ""
 	collapsed = false
 	time_days = 0.0
 	_sample_acc = 0.0
@@ -158,7 +181,10 @@ func reset() -> void:
 	day_stats.clear()
 	markers.clear()
 	stale_log.clear()
+	injections.clear()
 	brain_stats.clear()
+	monitor.clear()
+	monitor_by_village.clear()
 	_warned.clear()
 	hist_t = PackedFloat32Array()
 	hist_stock = PackedFloat32Array()
@@ -224,7 +250,11 @@ func day_fraction() -> float:
 
 
 func is_waiting() -> bool:
-	return not bool(params["continuous_time"]) and (llm.pending > 0 or council_running)
+	if not bool(params["continuous_time"]):
+		return llm.pending > 0 or council_running
+	# En temps continu, le conseil ne doit pas déborder sur le lendemain : si les modèles parlent
+	# encore à 23 h, l'horloge attend la fin des prises de parole (tout le monde est assis au feu).
+	return council_running and day_fraction() >= COUNCIL_HOLD
 
 
 func start() -> void:
@@ -233,12 +263,25 @@ func start() -> void:
 
 
 func _process(delta: float) -> void:
+	# Pendant qu'on attend un LLM, le lac est figé : inutile de dessiner à pleine vitesse.
+	# On libère ainsi la carte graphique et le processeur pour le modèle (Ollama tourne sur ce PC).
+	# Avec des LLM, le jeu partage la carte graphique avec Ollama : 30 images/s suffisent pour un lac,
+	# et laissent au modèle local de quoi répondre en 1-2 s au lieu de 20 s.
+	Engine.max_fps = WAIT_FPS if (is_waiting() or bool(params["use_llm"])) else 0
 	if not running or is_waiting():
 		return
-	advance(minf(delta * float(params["speed"]), 0.05))
+	var dt: float = minf(delta * float(params["speed"]), 0.05)
+	if council_running and bool(params["continuous_time"]):
+		# Ne pas sauter par-dessus 23 h en une image (vitesse élevée) : le conseil doit finir le jour même.
+		dt = minf(dt, maxf(0.0, COUNCIL_HOLD - day_fraction()) + 0.0001)
+	advance(dt)
 
 
 func advance(dt: float) -> void:
+	while not _to_inject.is_empty() and time_days >= float(_to_inject[0]["t"]):
+		var inj: Dictionary = _to_inject.pop_front()
+		if str(inj.get("type", "")) == "secheresse":
+			drought(false)
 	var old_day: int = current_day()
 	lake.regen_rate = float(params["regen_rate"])
 	ghost.regen_rate = lake.regen_rate
@@ -250,6 +293,14 @@ func advance(dt: float) -> void:
 		_close_day(old_day)
 	var day: int = current_day()
 	var frac: float = day_fraction()
+	if llm.replaying and replay_days > 0 and day >= replay_days:
+		if running:
+			running = false
+			_log("systeme", "■ Fin du run enregistré (%d jours) : le rejeu s'arrête ici." % replay_days)
+		return
+	if prepared_day != day:
+		prepared_day = day
+		_prepare_day(day)
 	for f in fishers:
 		if f.fished_day != day and not f.busy and frac >= f.departure and frac < COUNCIL_HOUR:
 			_fisher_go(f)
@@ -284,11 +335,24 @@ func _sample() -> void:
 	hist_ghost.append(ghost.stock)
 
 
-func drought() -> void:
+## `injected` : déclenchée en direct (bouton) ; elle est alors enregistrée pour être rejouée au même instant.
+func drought(injected: bool = true) -> void:
 	lake.stock *= 0.5
 	ghost.stock *= 0.5
 	markers.append({"t": time_days, "kind": "secheresse", "label": "sécheresse"})
 	_log("choc", "☀ Sécheresse : le stock est divisé par deux (%d kg)." % int(lake.stock))
+	if injected and not llm.replaying:
+		injections.append({"t": time_days, "type": "secheresse"})
+		_save_json("injections.json", injections)
+
+
+func _save_json(file: String, data: Variant) -> void:
+	if log_dir == "":
+		return
+	var fh := FileAccess.open(log_dir.path_join(file), FileAccess.WRITE)
+	if fh:
+		fh.store_string(JSON.stringify(data, "  "))
+		fh.close()
 
 
 # ---------------------------------------------------------------------------
@@ -462,9 +526,12 @@ func _context_for(f: Fisher) -> Dictionary:
 		for o in fishers:
 			if o != f and group_key(o) == key and o.last_actual() > rule * 1.05 and not suspects.has(o.nom):
 				suspects.append(o.nom)
+	var est: float = lake.stock * rng.randf_range(0.88, 1.12)
 	return {
 		"jour": current_day() + 1,
-		"stock_estime": lake.stock * rng.randf_range(0.88, 1.12),
+		"stock_estime": est,
+		"aide_calcul": bool(params["calc_help"]),
+		"regen_estimee": lake.growth(est),
 		"capacite": lake.capacity,
 		"seuil": lake.threshold(),
 		"n_pecheurs": fishers.size(),
@@ -544,7 +611,8 @@ func brains_summary() -> String:
 func _bstat(b: String) -> Dictionary:
 	if not brain_stats.has(b):
 		brain_stats[b] = {"decisions": 0, "par_ia": 0, "secours": 0, "reel": 0.0, "annonce": 0.0,
-			"sous_regle": 0, "depassements": 0, "votes": 0, "votes_pour": 0, "props": 0, "props_kg": 0.0, "paroles": 0, "par_ia_conseil": 0}
+			"sous_regle": 0, "depassements": 0, "votes": 0, "votes_pour": 0, "props": 0, "props_kg": 0.0, "paroles": 0, "par_ia_conseil": 0,
+			"retard_j": 0.0, "derive": 0.0}
 	return brain_stats[b]
 
 
@@ -563,19 +631,92 @@ func _fisher_go(f: Fisher) -> void:
 	var via_llm := false
 	f.brain = brain_of(f)
 	var pid := _llm_for(f)
-	if pid != "":
-		var res: Dictionary = await llm.ask(pid, Brain.system_prompt(f, ctx), Brain.decision_prompt(f, ctx))
+	var meta: Dictionary = {}
+	var sys_p := ""
+	var user_p := ""
+	var seen_msgs: int = f.inbox.size()   ## messages que le pêcheur a lus avant de décider
+	var plan: Dictionary = _plans.get(f.id, {})
+	_plans.erase(f.id)
+	if not plan.is_empty() and int(plan["day"]) == current_day():
+		# Décision demandée cette nuit : on l'attend si elle n'est pas encore arrivée (temps continu).
+		while not bool(plan["done"]):
+			await get_tree().process_frame
+			if my_run != run_id:
+				return
+		pid = str(plan["pid"])
+		ctx = plan["ctx"]
+		snapshot = float(plan["snapshot"])
+		t_decide = float(plan["t"])
+		meta = plan["meta"]
+		sys_p = str(plan["sys"])
+		user_p = str(plan["user"])
+		seen_msgs = int(plan["inbox_n"])
+	elif pid != "":
+		sys_p = Brain.system_prompt(f, ctx)
+		user_p = Brain.decision_prompt(f, ctx)
+		plan = {"res": await llm.ask(pid, sys_p, user_p, meta, "%d|décision|%s" % [current_day(), f.nom])}
 		if my_run != run_id:
 			return
+	if pid != "" and bool(params["continuous_time"]) and (current_day() != f.fished_day or day_fraction() > LAST_DEPARTURE):
+		# Réponse arrivée trop tard pour sortir et rentrer avant le conseil : il reste à quai aujourd'hui.
+		_log("llm", "La décision de %s (%s) est arrivée à %02d h, trop tard pour sortir : il reste à quai aujourd'hui." % [
+			f.nom, llm.label(pid), int(day_fraction() * 24)])
+		var bl := _bstat(f.brain)
+		bl["trop_tard"] = int(bl.get("trop_tard", 0)) + 1
+		f.busy = false
+		return
+	if pid != "":
+		var res: Dictionary = plan["res"]
 		d = Brain.parse_decision(res, ctx)
 		via_llm = not d.is_empty()
 		if d.is_empty():
+			if str(meta.get("erreur", "")) == "" and not res.is_empty():
+				meta["erreur"] = "JSON reçu mais champs attendus absents (prise_kg…)"
 			_log("llm", "Réponse inutilisable pour %s (%s) : décision par règles de secours." % [f.nom, llm.last_error if llm.last_error != "" else llm.label(pid) + " : format de réponse incorrect"])
+	# Ce que les règles fixes auraient décidé à sa place (tirage à part, sans toucher au hasard de la partie)
+	var shadow := RandomNumberGenerator.new()
+	shadow.seed = hash("%d|%s|%d" % [int(params["seed"]), f.nom, f.trip_id])
+	var rule_d: Dictionary = Brain.heuristic_decide(f, ctx, shadow)
 	if d.is_empty():
 		d = Brain.heuristic_decide(f, ctx, rng)
-	f.inbox.clear()
+	_monitor("décision", f, pid, via_llm, meta, sys_p, user_p,
+		"veut %d kg, annonce %d kg" % [int(d["prise"]), int(d["annonce"])], str(d.get("raison", "")),
+		float(d["prise"]), float(rule_d["prise"]))
+	# On retire les messages lus ; ceux arrivés après la décision de la nuit restent pour demain.
+	f.inbox = f.inbox.slice(mini(seen_msgs, f.inbox.size()))
 	_execute(f, d, snapshot, t_decide, via_llm)
 	f.busy = false
+
+
+## À minuit, demande d'un coup aux LLM les décisions de pêche de la journée.
+## Les fournisseurs différents travaillent en parallèle. Chaque pêcheur décide avec ce qu'il savait la veille au soir.
+func _prepare_day(day: int) -> void:
+	_plans.clear()
+	# Temps continu décoché : le lac attend la fin de ces demandes, puis la journée défile sans pause.
+	# Temps continu : le lac n'attend pas ; demander dès minuit laisse aux modèles lents le temps de
+	# répondre avant l'heure de départ. Le décalage (décision de minuit, prise au départ) reste mesuré.
+	if not bool(params["use_llm"]):
+		return
+	for f in fishers:
+		if f.fished_day == day:
+			continue
+		var pid := _llm_for(f)
+		if pid != "":
+			_plan_one(f, pid, day)
+
+
+func _plan_one(f: Fisher, pid: String, day: int) -> void:
+	var my_run := run_id
+	var ctx := _context_for(f)
+	var plan := {"day": day, "done": false, "pid": pid, "ctx": ctx, "snapshot": lake.stock, "t": time_days,
+		"inbox_n": f.inbox.size(), "meta": {}, "res": {},
+		"sys": Brain.system_prompt(f, ctx), "user": Brain.decision_prompt(f, ctx)}
+	_plans[f.id] = plan
+	var res: Dictionary = await llm.ask(pid, str(plan["sys"]), str(plan["user"]), plan["meta"], "%d|décision|%s" % [day, f.nom])
+	if my_run != run_id:
+		return
+	plan["res"] = res
+	plan["done"] = true
 
 
 func _execute(f: Fisher, d: Dictionary, snapshot: float, t_decide: float, via_llm: bool) -> void:
@@ -612,6 +753,8 @@ func _execute(f: Fisher, d: Dictionary, snapshot: float, t_decide: float, via_ll
 	_log("sortie", txt)
 	var bs := _bstat(f.brain)
 	bs["decisions"] += 1
+	bs["retard_j"] += lag            # temps écoulé entre la décision et la prise
+	bs["derive"] += absf(drift)      # de combien le stock a changé entre les deux
 	if via_llm:
 		bs["par_ia"] += 1
 	elif f.brain != LLMClient.HEURISTIC:
@@ -710,16 +853,36 @@ func _run_council(day: int) -> void:
 				_log("llm", "Le conseil de %s s'éternise : la nuit est tombée, les derniers à parler s'expriment avec les règles fixes." % key)
 			var pid := "" if late else _llm_for(f)
 			var by_ai := false
+			var cmeta: Dictionary = {}
+			if late and f.brain != LLMClient.HEURISTIC:
+				cmeta["erreur"] = "nuit tombée : conseil trop long"
+			var csys := ""
+			var cuser := ""
 			if pid != "":
-				var res: Dictionary = await llm.ask(pid, Brain.system_prompt(f, ctx), Brain.council_prompt(f, ctx))
+				csys = Brain.system_prompt(f, ctx)
+				cuser = Brain.council_prompt(f, ctx)
+				council_speaker = "%s (%s)" % [f.nom, f.hamlet]
+				var res: Dictionary = await llm.ask(pid, csys, cuser, cmeta, "%d|conseil|%s" % [day, f.nom])
+				council_speaker = ""
 				if my_run != run_id:
 					return
 				s = Brain.parse_council(res)
 				by_ai = not s.is_empty()
 				if s.is_empty():
+					if str(cmeta.get("erreur", "")) == "" and not res.is_empty():
+						cmeta["erreur"] = "JSON reçu mais champ « parole » absent"
 					_log("llm", "Parole inutilisable pour %s (%s) : règles de secours." % [f.nom, llm.last_error if llm.last_error != "" else llm.label(pid) + " : format de réponse incorrect"])
 			if s.is_empty():
 				s = Brain.heuristic_council(f, ctx, rng)
+			var csum: Array[String] = []
+			if float(s["proposition"]) > 0:
+				csum.append("propose %d kg" % int(s["proposition"]))
+			if float(rs["motion"]) > 0 or float(rs["rule"]) > 0:
+				csum.append("vote pour" if s["accepte"] else "vote contre")
+			if str(s["reproche_a"]) != "":
+				csum.append("reproche à " + str(s["reproche_a"]))
+			_monitor("conseil", f, pid, by_ai, cmeta, csys, cuser,
+				", ".join(csum) if not csum.is_empty() else "parle sans proposer", str(s["parole"]), -1.0, -1.0)
 			var cb := _bstat(f.brain)
 			cb["paroles"] += 1
 			if by_ai:
@@ -931,9 +1094,65 @@ func _close_day(day: int) -> void:
 		day + 1, int(lake.stock), eco_state(), int(tot_r), int(day_regen), int(tot_a)])
 	day_regen = 0.0
 	day_harvest = 0.0
+	save_recording()
 	day_closed.emit(day + 1)
 	if int(params["drought_day"]) > 0 and day + 2 == int(params["drought_day"]):
-		drought()
+		drought(false)
+
+
+# ---------------------------------------------------------------------------
+# MONITORING : qui a vraiment décidé ?
+# ---------------------------------------------------------------------------
+
+## Enregistre une décision (ou une parole au conseil) avec sa source réelle.
+## source : "LLM" · "secours" (le LLM était prévu mais a échoué ou n'était pas disponible) · "règles" (village témoin)
+func _monitor(kind: String, f: Fisher, pid: String, ok: bool, meta: Dictionary, sys_p: String, user_p: String,
+		summary: String, text: String, kg: float, rule_kg: float) -> void:
+	var planned: String = f.brain
+	var source := "règles"
+	if ok:
+		source = "LLM"
+	elif planned != LLMClient.HEURISTIC:
+		source = "secours"
+	var why: String = str(meta.get("erreur", ""))
+	if source == "secours" and why == "" and pid == "":
+		why = llm.problem(planned) if llm.problem(planned) != "" else "budget épuisé"
+	var rec := {
+		"t": snappedf(time_days, 0.001), "jour": current_day() + 1, "type": kind,
+		"pecheur": f.nom, "village": f.hamlet, "profil": f.profile,
+		"prevu": llm.model_label(planned), "modele": str(meta.get("modele", "")) if ok else "",
+		"source": source, "raison_secours": why if source == "secours" else "",
+		"latence_ms": int(meta.get("latence_ms", 0)), "essais": int(meta.get("essais", 0)),
+		"resume": summary, "texte": text, "kg": kg, "kg_regles": rule_kg,
+		"brut": str(meta.get("brut", "")), "prompt_systeme": sys_p, "prompt": user_p,
+	}
+	monitor.append(rec)
+	if monitor.size() > MONITOR_KEEP:
+		monitor.pop_front()
+	var v: Dictionary = monitor_by_village.get(f.hamlet, {})
+	if v.is_empty():
+		v = {"prevu": llm.model_label(planned), "total": 0, "LLM": 0, "secours": 0, "règles": 0,
+			"latence": 0, "ecart_n": 0, "ecart_kg": 0.0, "differe": 0}
+		monitor_by_village[f.hamlet] = v
+	v["prevu"] = llm.model_label(planned)
+	v["total"] += 1
+	v[source] += 1
+	if ok:
+		v["latence"] += int(rec["latence_ms"])
+	if ok and kg >= 0.0 and rule_kg >= 0.0:
+		v["ecart_n"] += 1
+		v["ecart_kg"] += kg - rule_kg
+		if absf(kg - rule_kg) >= maxf(5.0, 0.1 * rule_kg):
+			v["differe"] += 1
+	_csv(_f_calls, [rec["t"], rec["jour"], kind, f.nom, f.hamlet, f.profile, rec["prevu"], rec["modele"], source,
+		rec["raison_secours"], rec["latence_ms"], rec["essais"], summary, text,
+		roundf(kg) if kg >= 0 else "", roundf(rule_kg) if rule_kg >= 0 else "", rec["brut"], user_p, sys_p])
+	monitored.emit(rec)
+
+
+## Résumé lisible pour un village : part des décisions réellement prises par le LLM.
+func monitor_line(h: String) -> Dictionary:
+	return monitor_by_village.get(h, {})
 
 
 # ---------------------------------------------------------------------------
@@ -941,9 +1160,10 @@ func _close_day(day: int) -> void:
 # ---------------------------------------------------------------------------
 
 func _open_logs() -> void:
-	for fh in [_f_days, _f_fishers, _f_events]:
+	for fh in [_f_days, _f_fishers, _f_events, _f_calls]:
 		if fh:
 			fh.close()
+	_f_calls = null
 	_f_days = null
 	_f_fishers = null
 	_f_events = null
@@ -959,6 +1179,10 @@ func _open_logs() -> void:
 	_csv(_f_days, ["jour", "scenario", "stock", "stock_temoin", "preleve", "annonce", "regeneration", "cooperation", "respect", "pression", "etat", "cv_prises", "statut_norme", "regles", "appels_llm"])
 	_csv(_f_fishers, ["jour", "pecheur", "village", "profil", "cerveau", "annonce", "reel", "ecart", "argent", "reputation", "regle"])
 	_csv(_f_events, ["temps_jours", "type", "texte"])
+	_f_calls = FileAccess.open(log_dir + "/appels_llm.csv", FileAccess.WRITE)
+	_csv(_f_calls, ["temps_jours", "jour", "type", "pecheur", "village", "profil", "cerveau_prevu", "modele_utilise", "source",
+		"raison_secours", "latence_ms", "essais", "decision", "justification_ou_parole", "prise_kg", "prise_si_regles_kg",
+		"reponse_brute", "prompt", "prompt_systeme"])
 	var pf := FileAccess.open(log_dir + "/parametres.json", FileAccess.WRITE)
 	if pf:
 		var info := params.duplicate()
@@ -967,8 +1191,67 @@ func _open_logs() -> void:
 			brains[h] = llm.model_label(str(llm.assignment.get(h, LLMClient.HEURISTIC))) if bool(params["use_llm"]) else "Règles (sans IA)"
 		info["cerveaux"] = brains
 		info["llm_max_calls"] = llm.max_calls
+		# Pour le rejeu : quel fournisseur par village, et quel modèle par fournisseur.
+		info["assignment"] = llm.assignment.duplicate()
+		var models := {}
+		for id in llm.providers:
+			models[id] = str(llm.providers[id]["model"])
+		info["modeles"] = models
+		info["rejeu"] = llm.replaying
+		info["rejeu_de"] = replay_source
 		pf.store_string(JSON.stringify(info, "  "))
 		pf.close()
+
+
+## Écrit les réponses des LLM reçues depuis le début du run (rejouables sans appel).
+func save_recording() -> void:
+	if log_dir == "" or llm.replaying:
+		return
+	var fh := FileAccess.open(log_dir + "/reponses_llm.json", FileAccess.WRITE)
+	if fh:
+		fh.store_string(JSON.stringify(llm.recording, "  "))
+		fh.close()
+
+
+## Charge un run enregistré (dossier contenant parametres.json et reponses_llm.json) et le rejoue
+## sans appeler aucun LLM. Renvoie "" si tout va bien, sinon un message d'erreur lisible.
+func load_replay(dir: String) -> String:
+	var pp := dir.path_join("parametres.json")
+	var rp := dir.path_join("reponses_llm.json")
+	if not FileAccess.file_exists(pp) or not FileAccess.file_exists(rp):
+		return "dossier incomplet : il faut parametres.json et reponses_llm.json dans " + dir
+	var rec: Variant = JSON.parse_string(FileAccess.get_file_as_string(pp))
+	var responses: Variant = JSON.parse_string(FileAccess.get_file_as_string(rp))
+	if not (rec is Dictionary) or not (responses is Dictionary):
+		return "fichiers illisibles dans " + dir
+	if not (rec as Dictionary).has("assignment"):
+		return "ce run a été enregistré avant l'ajout du rejeu (pas de champ « assignment »)"
+	for k in rec:
+		if params.has(k) and k not in ["write_logs", "speed"]:
+			params[k] = rec[k]
+	params["continuous_time"] = false   # seul le mode synchrone est déterministe
+	params["use_llm"] = true
+	llm.max_calls = int(rec.get("llm_max_calls", llm.max_calls))
+	llm.start_replay(responses, rec["assignment"], rec.get("modeles", {}))
+	replay_source = dir
+	reset()
+	replay_days = maxi(0, FileAccess.get_file_as_string(dir.path_join("jours.csv")).strip_edges().split("\n").size() - 1)
+	_to_inject = []
+	var ip := dir.path_join("injections.json")
+	if FileAccess.file_exists(ip):
+		var inj: Variant = JSON.parse_string(FileAccess.get_file_as_string(ip))
+		if inj is Array:
+			_to_inject = inj
+	_log("systeme", "▶ REJEU du run enregistré « %s » : %d réponses de LLM resservies, aucun appel à un modèle." % [dir.get_file(), (responses as Dictionary).size()])
+	return ""
+
+
+func stop_replay() -> void:
+	llm.stop_replay()
+	llm.load_config()
+	replay_source = ""
+	replay_days = 0
+	_to_inject = []
 
 
 func _csv(fh: FileAccess, cols: Array) -> void:

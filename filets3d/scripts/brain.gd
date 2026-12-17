@@ -66,6 +66,14 @@ static func _common_state(f: Fisher, ctx: Dictionary) -> String:
 	var lines: Array[String] = []
 	lines.append("- Tes observations estiment le lac à environ %d kg de poisson (plein, il en contient environ %d kg). Personne ne connaît le chiffre exact." % [int(float(ctx["stock_estime"])), int(float(ctx["capacite"]))])
 	lines.append("- Le lac se repeuple seul, d'autant plus vite qu'il est à moitié plein. Les anciens disent qu'en dessous d'environ %d kg il ne se repeuple plus." % int(float(ctx["seuil"])))
+	if bool(ctx.get("aide_calcul", false)):
+		# Levier « aide au calcul » : si la tragédie disparaît avec ce chiffre, c'était une erreur de calcul.
+		var g: float = float(ctx["regen_estimee"])
+		var n: int = maxi(1, int(ctx["n_pecheurs"]))
+		if g > 0:
+			lines.append("- Calcul des anciens : à ce niveau, le lac se repeuple d'environ %d kg par jour. Si la vallée en prend davantage au total, il baisse. Partagé entre les %d pêcheurs, cela fait environ %d kg chacun par jour." % [int(g), n, int(g / n)])
+		else:
+			lines.append("- Calcul des anciens : le lac est si bas qu'il ne se repeuple plus ; chaque kilo pêché le rapproche de sa fin.")
 	lines.append("- Ta barque ramène au plus %d kg par sortie ; quand le lac est pauvre, tu ramènes moins que voulu." % int(float(ctx["cap_barque"])))
 	var fin := "- Ton argent : %d pièces. Tes frais : %d pièces par jour." % [int(f.money), int(float(ctx["frais"]))]
 	if f.money < 0:

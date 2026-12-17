@@ -21,8 +21,8 @@ const PRESETS := {
 		"model": "meta-llama/llama-3.3-70b-instruct:free", "rpm": 15, "max_tokens": 400, "cle": true, "extra": {}},
 	"mistral": {"nom": "Mistral", "endpoint": "https://api.mistral.ai/v1/chat/completions",
 		"model": "mistral-small-latest", "rpm": 6, "max_tokens": 400, "cle": true, "extra": {}},
-	"ollama": {"nom": "Ollama", "endpoint": "http://localhost:11434/v1/chat/completions",
-		"model": "llama3.2:3b", "rpm": 0, "max_tokens": 300, "cle": false, "extra": {}},
+	"ollama": {"nom": "Ollama", "endpoint": "http://127.0.0.1:11434/v1/chat/completions",
+		"model": "llama3.2:3b", "rpm": 0, "max_tokens": 300, "cle": false, "extra": {"keep_alive": "30m"}, "timeout": 240},
 }
 const VILLAGES: Array[String] = ["Ostrel", "Bramois", "Tilque", "Hennad"]
 
@@ -40,9 +40,40 @@ var last_error: String = ""
 var _busy: Dictionary = {}
 var _last_call: Dictionary = {}
 
+## ENREGISTREMENT ET REJEU
+## Chaque réponse est rangée sous une clé stable « jour|type|pêcheur ». Au rejeu (mode synchrone, même
+## graine), chaque pêcheur reçoit, au même moment du même jour, exactement la réponse qu'il avait reçue :
+## aucun modèle n'est appelé.
+var recording: Dictionary = {}   ## empreinte -> {res, brut, modele, latence_ms, erreur} (run en cours)
+var replay: Dictionary = {}      ## réponses chargées depuis un run enregistré
+var replaying: bool = false
+var replay_misses: int = 0       ## prompts absents de l'enregistrement (devrait rester à 0)
+var replay_pace: float = 1.5     ## rejeu : secondes réelles entre deux paroles au conseil (lisibilité)
+
 
 func _init() -> void:
 	load_config()
+
+
+func _ready() -> void:
+	warm_up_ollama()
+
+
+## Charge le modèle Ollama en mémoire dès le lancement, sans attendre la première décision :
+## sinon le premier appel (ou le premier après 5 min d'inactivité) paie le chargement du modèle.
+## Sans effet si aucun village n'utilise Ollama ; une erreur ici est ignorée (ask() la signalera).
+func warm_up_ollama() -> void:
+	if not is_inside_tree() or not providers.has("ollama") or not assignment.values().has("ollama"):
+		return
+	var p: Dictionary = providers["ollama"]
+	var base: String = str(p["endpoint"]).trim_suffix("/").trim_suffix("/chat/completions").trim_suffix("/v1")
+	var http := HTTPRequest.new()
+	http.timeout = 0.0
+	add_child(http)
+	http.request_completed.connect(func(_r, _c, _h, _b): http.queue_free())
+	var body := {"model": p["model"], "keep_alive": str(p["extra"].get("keep_alive", "30m"))}
+	if http.request(base + "/api/generate", PackedStringArray(["Content-Type: application/json"]), HTTPClient.METHOD_POST, JSON.stringify(body)) != OK:
+		http.queue_free()
 
 
 # ---------------------------------------------------------------------------
@@ -51,6 +82,7 @@ func _init() -> void:
 
 ## (Re)lit le .env. Peut être appelé pendant que le jeu tourne (bouton « Recharger le .env »).
 func load_config() -> void:
+	stop_replay()   # relire le .env revient aux vrais modèles
 	providers.clear()
 	warnings.clear()
 	env_files.clear()
@@ -92,6 +124,12 @@ func load_config() -> void:
 		var ep: String = _val(env, up + "_ENDPOINT")
 		if ep != "":
 			providers[id]["endpoint"] = ep
+		var to: String = _val(env, up + "_TIMEOUT")
+		if to != "":
+			if to.is_valid_int():
+				providers[id]["timeout"] = clampi(to.to_int(), 10, 900)
+			else:
+				warnings.append("%s_TIMEOUT doit être un nombre de secondes (lu : « %s »)." % [up, to])
 		var mt: String = _val(env, up + "_MAX_TOKENS")
 		if mt != "":
 			if mt.is_valid_int():
@@ -180,6 +218,16 @@ func _blank_stats() -> Dictionary:
 	return {"calls": 0, "ok": 0, "failed": 0, "latency_ms": 0, "last_error": "", "exhausted": false, "streak": 0, "paused_until": 0}
 
 
+## Modèles en train de répondre, avec le temps écoulé : « Ollama · 8 s, Groq · 1 s » ("" si aucun).
+func thinking_text() -> String:
+	var parts: Array[String] = []
+	var now: int = Time.get_ticks_msec()
+	for id in ORDER:
+		if int(_busy.get(id, 0)) > 0:
+			parts.append("%s · %d s" % [label(id), (now - int(_last_call.get(id, now))) / 1000])
+	return ", ".join(parts)
+
+
 func label(id: String) -> String:
 	if id == HEURISTIC or not PRESETS.has(id):
 		return "Règles (sans IA)"
@@ -214,6 +262,8 @@ func is_ready(id: String) -> bool:
 func problem(id: String) -> String:
 	if not providers.has(id):
 		return "fournisseur inconnu"
+	if replaying:
+		return ""   # rejeu : aucune clé ni aucun quota nécessaire
 	if not has_key(id):
 		return "pas de clé : remplissez %s_API_KEY dans le fichier .env" % id.to_upper()
 	if bool(stats[id]["exhausted"]):
@@ -236,9 +286,34 @@ func budget_left() -> int:
 	return max_calls - calls_made
 
 
+static func prompt_key(system_prompt: String, user_prompt: String) -> String:
+	return (system_prompt + "\n␞\n" + user_prompt).md5_text()
+
+
+## Passe en mode rejeu : `responses` vient de reponses_llm.json, `brains` (village -> fournisseur)
+## et `models` (fournisseur -> nom du modèle) de parametres.json.
+func start_replay(responses: Dictionary, brains: Dictionary, models: Dictionary) -> void:
+	replay = responses
+	replaying = true
+	replay_misses = 0
+	for v in brains:
+		assignment[v] = str(brains[v])
+	for id in models:
+		if providers.has(id):
+			providers[id]["model"] = str(models[id])
+	status_changed.emit()
+
+
+func stop_replay() -> void:
+	replay = {}
+	replaying = false
+
+
 func reset_counters() -> void:
 	calls_made = 0
 	calls_failed = 0
+	recording = {}
+	replay_misses = 0
 	last_error = ""
 	for id in stats:
 		stats[id] = _blank_stats()
@@ -258,13 +333,50 @@ func describe() -> String:
 
 ## Envoie une requête au fournisseur `id` et renvoie l'objet JSON de la réponse ({} si échec).
 ## Respecte la limite de requêtes par minute du fournisseur ; plusieurs fournisseurs travaillent en parallèle.
-func ask(id: String, system_prompt: String, user_prompt: String) -> Dictionary:
+## `meta` (facultatif) est rempli pour le monitoring : texte brut reçu, durée, erreur, nombre d'essais.
+## `replay_key` range la réponse pour le rejeu (« jour|type|pêcheur ») ; vide = empreinte des prompts.
+func ask(id: String, system_prompt: String, user_prompt: String, meta: Dictionary = {}, replay_key: String = "") -> Dictionary:
+	meta["brut"] = ""
+	meta["erreur"] = ""
+	meta["latence_ms"] = 0
+	meta["essais"] = 0
+	meta["modele"] = model_label(id)
 	if not is_inside_tree() or not providers.has(id):
+		meta["erreur"] = "fournisseur inconnu"
 		return {}
+	var key: String = replay_key if replay_key != "" else prompt_key(system_prompt, user_prompt)
+	var st: Dictionary = stats[id]
+	if replaying:
+		# Rejeu : on ressert la réponse enregistrée, sans aucun appel réseau. Au conseil, une courte
+		# pause entre deux paroles laisse le temps de lire les bulles (0 = aussi vite que possible).
+		if replay_pace > 0.0 and key.contains("|conseil|"):
+			pending += 1
+			await get_tree().create_timer(replay_pace).timeout
+			pending -= 1
+		var rec: Dictionary = replay.get(key, {})
+		calls_made += 1
+		st["calls"] = int(st["calls"]) + 1
+		if rec.is_empty():
+			replay_misses += 1
+			meta["erreur"] = "rejeu : réponse absente de l'enregistrement"
+			st["failed"] = int(st["failed"]) + 1
+			return {}
+		meta["brut"] = str(rec.get("brut", ""))
+		meta["erreur"] = str(rec.get("erreur", ""))
+		meta["latence_ms"] = int(rec.get("latence_ms", 0))
+		meta["modele"] = str(rec.get("modele", meta["modele"]))
+		var res: Variant = rec.get("res", {})
+		var got: Dictionary = (res as Dictionary).duplicate(true) if res is Dictionary else {}
+		if got.is_empty():
+			st["failed"] = int(st["failed"]) + 1
+		else:
+			st["ok"] = int(st["ok"]) + 1
+			st["latency_ms"] = int(st["latency_ms"]) + int(meta["latence_ms"])
+		status_changed.emit()
+		return got
 	pending += 1
 	status_changed.emit()
 	var p: Dictionary = providers[id]
-	var st: Dictionary = stats[id]
 	var gap: int = 60000 / int(p["rpm"]) if int(p["rpm"]) > 0 else 0
 	while int(_busy[id]) > 0 or Time.get_ticks_msec() - int(_last_call[id]) < gap:
 		await get_tree().create_timer(0.1).timeout
@@ -279,6 +391,7 @@ func ask(id: String, system_prompt: String, user_prompt: String) -> Dictionary:
 			_last_call[id] = Time.get_ticks_msec()
 			var r: Dictionary = await _request(id, system_prompt, user_prompt)
 			var code: int = int(r["code"])
+			meta["essais"] = int(meta["essais"]) + 1
 			if code == 400 and bool(p["use_extra"]) and not (p["extra"] as Dictionary).is_empty():
 				p["use_extra"] = false   # option non acceptée par ce modèle : on réessaie sans
 				continue
@@ -305,7 +418,9 @@ func ask(id: String, system_prompt: String, user_prompt: String) -> Dictionary:
 			if code < 200 or code >= 300:
 				_fail(id, http_message(id, code, str(r["body"])))
 				break
-			out = extract_json(_content(str(r["body"])))
+			var raw_txt: String = _content(str(r["body"]))
+			meta["brut"] = raw_txt if raw_txt.strip_edges() != "" else _reasoning(str(r["body"]))
+			out = extract_json(raw_txt)
 			if out.is_empty():
 				out = extract_json(_reasoning(str(r["body"])))
 			if out.is_empty():
@@ -318,6 +433,14 @@ func ask(id: String, system_prompt: String, user_prompt: String) -> Dictionary:
 				last_error = ""
 			break
 		_busy[id] = int(_busy[id]) - 1
+		meta["latence_ms"] = Time.get_ticks_msec() - t0
+		if out.is_empty():
+			meta["erreur"] = str(st["last_error"])
+	else:
+		meta["erreur"] = "quota du jour épuisé" if bool(st["exhausted"]) else "budget de la partie épuisé (LLM_MAX_CALLS)"
+	# Enregistrement pour le rejeu (les échecs aussi : le rejeu doit retomber sur les mêmes règles de secours).
+	recording[key] = {"res": out.duplicate(true), "brut": str(meta["brut"]), "modele": str(meta["modele"]),
+		"latence_ms": int(meta["latence_ms"]), "erreur": str(meta["erreur"])}
 	pending -= 1
 	status_changed.emit()
 	return out
@@ -339,7 +462,7 @@ func _fail(id: String, msg: String) -> void:
 func _request(id: String, system_prompt: String, user_prompt: String) -> Dictionary:
 	var p: Dictionary = providers[id]
 	var http := HTTPRequest.new()
-	http.timeout = 60.0
+	http.timeout = float(p.get("timeout", 60))
 	add_child(http)
 	var headers := PackedStringArray(["Content-Type: application/json"])
 	if str(p["api_key"]) != "":
@@ -390,7 +513,10 @@ func _net_message(id: String, result: int) -> String:
 				return "Ollama ne répond pas : lancez Ollama sur ce PC"
 			return "service injoignable : vérifiez votre connexion internet"
 		HTTPRequest.RESULT_TIMEOUT:
-			return "pas de réponse dans le délai (60 s)"
+			var lim: int = int(providers[id].get("timeout", 60)) if providers.has(id) else 60
+			if id == "ollama":
+				return "pas de réponse en %d s : le modèle local est trop lent sur ce PC (augmentez OLLAMA_TIMEOUT ou prenez un modèle plus petit)" % lim
+			return "pas de réponse dans le délai (%d s)" % lim
 		HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR:
 			return "erreur de connexion sécurisée (TLS)"
 		_:

@@ -138,12 +138,42 @@ Chaque partie écrit des fichiers CSV dans le dossier utilisateur de Godot (`use
 
 - `jours.csv` : stock, prélèvement, régénération, coopération, respect, pression, état ;
 - `pecheurs.csv` ;
-- `evenements.csv`.
+- `evenements.csv` ;
+- `appels_llm.csv` : le **monitoring** (voir plus bas).
+
+## Monitoring : le LLM décide-t-il vraiment ?
+
+L'onglet **Monitoring** (panneau de droite) répond à la question « ce comportement vient-il du LLM ? ».
+
+- **Pour chaque village :**
+  - la part des décisions et des paroles réellement produites par le LLM ;
+  - la part prise par les **règles de secours** : le LLM était prévu mais a échoué (clé refusée, quota, réponse illisible, modèle en pause) ;
+  - le temps de réponse moyen du modèle.
+- **Comparaison avec les règles fixes :** chaque fois qu'un LLM décide, le jeu calcule aussi ce que les règles fixes auraient pris dans la même situation. « Différent des règles dans X % des sorties » montre que le LLM ne se contente pas d'imiter les règles.
+- **Dernières décisions :** cliquez sur une ligne pour voir :
+  - la source réelle (LLM, secours ou règles) ;
+  - la décision et la justification ;
+  - la **réponse brute** du modèle ;
+  - le **prompt** exact qu'il a reçu.
+- **Ouvrir le dossier des journaux** ouvre le dossier qui contient `appels_llm.csv`. Ce fichier se lit dans Excel et contient une ligne par décision ou parole, avec les colonnes suivantes :
+  - cerveau prévu, modèle utilisé ;
+  - source, raison du secours ;
+  - durée, essais ;
+  - décision, prise si règles ;
+  - réponse brute, prompt.
+
+**Pour une preuve solide :** gardez un village en `heuristique` comme groupe témoin. Relancez ensuite la même partie (même graine) avec tous les villages en `heuristique` et comparez. Le monitoring ne modifie pas le hasard de la partie : deux parties de même graine restent comparables.
 
 ## Tests fournis
 
 - `godot --headless --path . --script res://tests/run_headless.gd -- 80 3` : compare A, B et C sur plusieurs graines, sans affichage.
 - `godot --path . --script res://tests/test_interface.gd` : teste les boutons, les scénarios, les paramètres, la sécheresse et la comparaison.
+- `godot --headless --path . --script res://tests/record_run.gd -- 10 mon-run 6` : enregistre un run réel avec les LLM du `.env` (mode synchrone, sécheresse injectée au jour 6) dans `runs/mon-run/`.
+- `godot --headless --path . --script res://tests/replay_run.gd -- res://runs/rendu-final-c42` : rejoue un run enregistré **sans aucun appel à un LLM** et le compare jour par jour à l'original.
+
+## Rejouer un run sans LLM
+
+Onglet **Expériences** → « Rejouer un run enregistré » → choisissez un run → **▶ Rejouer** → **▶ Démarrer**. Chaque pêcheur reçoit exactement la réponse que son modèle avait donnée : aucune clé ni aucun quota n'est nécessaire. Le haut de l'écran affiche « ▶ REJEU (sans LLM) ». **Revenir aux vrais modèles** quitte le rejeu. Seuls les runs joués en mode synchrone (« Temps continu » décoché) sont rejouables à l'identique.
 
 ## Organisation du code
 

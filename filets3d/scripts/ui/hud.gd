@@ -59,7 +59,15 @@ var tabs: TabContainer
 var llm_info: RichTextLabel
 var llm_test_lbl: RichTextLabel
 var brain_lbl: RichTextLabel
+var mon_sum: RichTextLabel
+var mon_list: Tree
+var mon_detail: RichTextLabel
+var _mon_dirty: bool = false
 var lbl_ai: Label
+var replay_opt: OptionButton
+var replay_status: Label
+var wait_banner: PanelContainer   ## bandeau « les IA réfléchissent » pendant que le lac attend un modèle
+var wait_lbl: Label
 var _llm_info_cache: String = ""
 var _testing: bool = false
 var pending: Dictionary = {}
@@ -76,6 +84,7 @@ func setup(s: Simulation) -> void:
 	sim.council_line.connect(_on_council_line)
 	sim.reset_done.connect(_on_reset_done)
 	sim.day_closed.connect(func(_d): _refresh_slow())
+	sim.monitored.connect(_on_monitored)
 
 
 # ---------------------------------------------------------------------------
@@ -198,6 +207,23 @@ func _build_top() -> void:
 	_anchor(cinema_hint, 0, 1, 0, 1, 16, -34, 400, -10)
 	cinema_hint.visible = false
 	root.add_child(cinema_hint)
+	# Bandeau d'attente : dit au spectateur que la pause est voulue (un modèle réfléchit).
+	wait_banner = PanelContainer.new()
+	var wsb := _panel_style(0.9)
+	wsb.border_color = C_ACCENT
+	wsb.set_border_width_all(2)
+	wsb.set_content_margin_all(12)
+	wait_banner.add_theme_stylebox_override("panel", wsb)
+	_anchor(wait_banner, 0.5, 0, 0.5, 0, -330, 64, 330, 64)
+	wait_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	wait_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wait_banner.visible = false
+	wait_lbl = Label.new()
+	wait_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wait_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wait_lbl.add_theme_font_size_override("font_size", 17)
+	wait_banner.add_child(wait_lbl)
+	root.add_child(wait_banner)
 
 
 func _update_speed_lbl() -> void:
@@ -379,9 +405,55 @@ func _build_right() -> void:
 		table.set_column_clip_content(i, true)
 		table.set_column_custom_minimum_width(i, widths[i])
 	tabs.add_child(table)
+	tabs.add_child(_build_monitoring())
 	tabs.add_child(_build_params())
 	tabs.add_child(_build_experiments())
 	tabs.add_child(_build_model())
+	_fit_width(right)
+	_style_scrollbars(right)
+	_style_scrollbars(left)
+
+
+## Fait tenir le panneau dans sa largeur : les textes longs reviennent à la ligne au lieu
+## d'élargir le panneau hors de l'écran (et de couper les phrases).
+func _fit_width(n: Node) -> void:
+	for c in n.get_children():
+		if c is CheckBox or c is CheckButton:
+			(c as Button).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			(c as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		elif c is OptionButton:
+			(c as OptionButton).clip_text = true
+			(c as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			(c as Control).custom_minimum_size.x = 0
+		elif c is Label and n is VBoxContainer and (c as Label).autowrap_mode == TextServer.AUTOWRAP_OFF:
+			(c as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_fit_width(c)
+
+
+## Barres de défilement larges, toujours visibles, faciles à attraper à la souris.
+func _style_scrollbars(n: Node) -> void:
+	for c in n.get_children():
+		var bar: VScrollBar = null
+		if c is ScrollContainer:
+			(c as ScrollContainer).vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+			bar = (c as ScrollContainer).get_v_scroll_bar()
+		elif c is RichTextLabel:
+			bar = (c as RichTextLabel).get_v_scroll_bar()
+		if bar != null:
+			bar.custom_minimum_size.x = 14
+			var track := StyleBoxFlat.new()
+			track.bg_color = Color(1, 1, 1, 0.06)
+			track.set_corner_radius_all(6)
+			var grab := StyleBoxFlat.new()
+			grab.bg_color = Color(C_ACCENT, 0.55)
+			grab.set_corner_radius_all(6)
+			var grab_hi := grab.duplicate() as StyleBoxFlat
+			grab_hi.bg_color = Color(C_ACCENT, 0.9)
+			bar.add_theme_stylebox_override("scroll", track)
+			bar.add_theme_stylebox_override("grabber", grab)
+			bar.add_theme_stylebox_override("grabber_highlight", grab_hi)
+			bar.add_theme_stylebox_override("grabber_pressed", grab_hi)
+		_style_scrollbars(c)
 
 
 func _build_params() -> Control:
@@ -463,10 +535,12 @@ func _build_params() -> Control:
 	_labeled(v, "★ Durée d'une saison (jours simulés)", ss)
 	_section(v, "Expérience")
 	_spin(v, "seed", "Graine aléatoire (reproductibilité)", 0, 99999, false)
-	_check(v, "continuous_time", "★ Temps continu (le lac n'attend pas les LLM)")
+	_check(v, "continuous_time", "★ Temps continu (le lac n'attend les LLM qu'en fin de conseil)")
 	_section(v, "Modèles de langage (LLM)")
 	var use := _check(v, "use_llm", "★ Pêcheurs pilotés par des LLM (clés dans .env)")
 	use.toggled.connect(func(_b): _refresh_llm_info())
+	var calc := _check(v, "calc_help", "★ Aide au calcul (les LLM reçoivent la prise durable)")
+	calc.tooltip_text = "Donne à chaque LLM la quantité que le lac regagne par jour et la part de chacun.\nComparez une partie avec et sans : si le lac ne s'effondre plus avec l'aide, c'était une erreur de calcul ;\ns'il s'effondre quand même, c'est une vraie tragédie (ils savaient, et ont pêché quand même)."
 	llm_info = RichTextLabel.new()
 	llm_info.bbcode_enabled = true
 	llm_info.fit_content = true
@@ -567,6 +641,27 @@ func _build_experiments() -> Control:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 8)
 	scroll.add_child(v)
+	_section(v, "Rejouer un run enregistré (sans LLM)")
+	var rintro := Label.new()
+	rintro.text = "Les runs du dossier runs/ du projet et vos derniers runs (mode synchrone) peuvent être rejoués : chaque pêcheur reçoit exactement la réponse que son modèle avait donnée, sans aucun appel ni quota."
+	rintro.autowrap_mode = TextServer.AUTOWRAP_WORD
+	rintro.add_theme_font_size_override("font_size", 12)
+	rintro.add_theme_color_override("font_color", C_MUTED)
+	v.add_child(rintro)
+	replay_opt = OptionButton.new()
+	replay_opt.focus_mode = Control.FOCUS_NONE
+	v.add_child(replay_opt)
+	var rb := HBoxContainer.new()
+	rb.add_child(_btn("▶ Rejouer", _on_replay, "Recharge les paramètres du run et ressert ses réponses de LLM"))
+	rb.add_child(_btn("Revenir aux vrais modèles", _on_stop_replay, "Quitte le rejeu et relit le .env"))
+	rb.add_child(_btn("↻", _fill_replays, "Actualiser la liste"))
+	v.add_child(rb)
+	replay_status = Label.new()
+	replay_status.autowrap_mode = TextServer.AUTOWRAP_WORD
+	replay_status.add_theme_font_size_override("font_size", 12)
+	v.add_child(replay_status)
+	_fill_replays()
+	_section(v, "Comparer les scénarios")
 	var intro := Label.new()
 	intro.text = "Comparer A · B · C lance les trois scénarios en accéléré, avec exactement les mêmes paramètres de lac, de population et la même graine. Seule l'institution change."
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -613,6 +708,207 @@ func _build_experiments() -> Control:
 	return scroll
 
 
+# ---------------------------------------------------------------------------
+# MONITORING : qui a vraiment décidé, le LLM ou les règles ?
+# ---------------------------------------------------------------------------
+
+func _build_monitoring() -> Control:
+	var scroll := ScrollContainer.new()
+	scroll.name = "Monitoring"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 6)
+	scroll.add_child(v)
+	mon_sum = RichTextLabel.new()
+	mon_sum.bbcode_enabled = true
+	mon_sum.fit_content = true
+	mon_sum.scroll_active = false
+	mon_sum.selection_enabled = true
+	mon_sum.add_theme_font_size_override("normal_font_size", 12)
+	mon_sum.add_theme_font_size_override("bold_font_size", 12)
+	v.add_child(mon_sum)
+	var hb := HBoxContainer.new()
+	hb.add_child(_btn("Ouvrir le dossier des journaux", _open_log_dir))
+	v.add_child(hb)
+	_section(v, "Dernières décisions")
+	mon_list = Tree.new()
+	mon_list.columns = 4
+	mon_list.hide_root = true
+	mon_list.column_titles_visible = true
+	mon_list.custom_minimum_size = Vector2(0, 210)
+	mon_list.add_theme_font_size_override("font_size", 11)
+	mon_list.add_theme_font_size_override("title_button_font_size", 11)
+	var heads := ["Jour", "Pêcheur", "Source", "Décision"]
+	var widths := [34, 62, 58, 120]
+	for i in heads.size():
+		mon_list.set_column_title(i, heads[i])
+		mon_list.set_column_expand(i, i == 3)
+		mon_list.set_column_clip_content(i, true)
+		mon_list.set_column_custom_minimum_width(i, widths[i])
+	mon_list.create_item()
+	mon_list.item_selected.connect(_on_mon_selected)
+	v.add_child(mon_list)
+	mon_detail = RichTextLabel.new()
+	mon_detail.bbcode_enabled = true
+	mon_detail.fit_content = true
+	mon_detail.scroll_active = false
+	mon_detail.selection_enabled = true
+	mon_detail.add_theme_font_size_override("normal_font_size", 11)
+	mon_detail.add_theme_font_size_override("bold_font_size", 11)
+	mon_detail.text = "[color=#93a4af]Cliquez sur une ligne pour voir ce que le modèle a reçu et répondu.[/color]"
+	v.add_child(mon_detail)
+	_render_monitor_summary()
+	return scroll
+
+
+func _src_color(src: String) -> Color:
+	if src == "LLM":
+		return C_GOOD
+	if src == "secours":
+		return C_WARN
+	return C_MUTED
+
+
+func _on_monitored(rec: Dictionary) -> void:
+	_mon_dirty = true
+	if mon_list == null:
+		return
+	var root_it := mon_list.get_root()
+	var it := mon_list.create_item(root_it, 0)
+	it.set_text(0, "J%d" % int(rec["jour"]))
+	it.set_text(1, str(rec["pecheur"]))
+	it.set_tooltip_text(1, "%s · %s" % [rec["village"], rec["profil"]])
+	var src: String = str(rec["source"])
+	it.set_text(2, src)
+	it.set_custom_color(2, _src_color(src))
+	it.set_tooltip_text(2, str(rec["raison_secours"]) if src == "secours" else str(rec["prevu"]))
+	var dec: String = ("Conseil : " if rec["type"] == "conseil" else "") + str(rec["resume"])
+	it.set_text(3, dec)
+	it.set_tooltip_text(3, dec)
+	it.set_metadata(0, sim.monitor.size() - 1)
+	it.set_metadata(1, rec)
+	while root_it.get_child_count() > 150:
+		root_it.get_child(root_it.get_child_count() - 1).free()
+
+
+func _esc(t: String) -> String:
+	return t.replace("[", "[lb]")
+
+
+func _on_mon_selected() -> void:
+	var it := mon_list.get_selected()
+	if it == null:
+		return
+	var rec: Dictionary = it.get_metadata(1)
+	var src: String = str(rec["source"])
+	var t := "[b]%s · %s (%s) · jour %d · %s[/b]\n" % [rec["type"].capitalize(), rec["pecheur"], rec["village"], int(rec["jour"]), rec["profil"]]
+	t += "Cerveau prévu : %s\n" % rec["prevu"]
+	t += "Source réelle : [color=#%s][b]%s[/b][/color]" % [_src_color(src).to_html(false), src]
+	if src == "LLM":
+		t += " · %s · %.1f s · %d essai(s)" % [rec["modele"], float(rec["latence_ms"]) / 1000.0, int(rec["essais"])]
+	elif src == "secours":
+		t += "\n[color=#e3b23c]Le LLM n'a pas décidé : %s[/color]" % _esc(str(rec["raison_secours"]))
+	t += "\n\n[b]Décision :[/b] " + _esc(str(rec["resume"]))
+	if float(rec["kg"]) >= 0 and float(rec["kg_regles"]) >= 0:
+		t += "\n[color=#93a4af]Les règles fixes auraient pris %d kg (écart %+d kg).[/color]" % [int(rec["kg_regles"]), int(float(rec["kg"]) - float(rec["kg_regles"]))]
+	if str(rec["texte"]) != "":
+		t += "\n[b]%s :[/b] « %s »" % ["Parole" if rec["type"] == "conseil" else "Justification", _esc(str(rec["texte"]))]
+	if str(rec["brut"]) != "":
+		t += "\n\n[b]Réponse brute du modèle :[/b]\n[color=#b9c7cf]%s[/color]" % _esc(str(rec["brut"]).left(1500))
+	if str(rec["prompt"]) != "":
+		t += "\n\n[b]Ce que le modèle a reçu :[/b]\n[color=#93a4af]%s[/color]" % _esc(str(rec["prompt"]).left(2500))
+	mon_detail.text = t
+
+
+func _render_monitor_summary() -> void:
+	if mon_sum == null or sim == null:
+		return
+	var t := "[b]Qui décide vraiment ?[/b]\n"
+	t += "[color=#93a4af]Pour chaque village : part des décisions et des paroles réellement produites par le LLM. « Secours » = le LLM était prévu mais a échoué (erreur, quota, réponse illisible) : ce sont alors les règles fixes qui ont décidé.[/color]\n"
+	var any := false
+	for h in Simulation.HAMLETS:
+		var m: Dictionary = sim.monitor_line(h)
+		if m.is_empty():
+			continue
+		any = true
+		var n: int = maxi(1, int(m["total"]))
+		var p_llm: int = int(round(100.0 * float(m["LLM"]) / n))
+		var p_sec: int = int(round(100.0 * float(m["secours"]) / n))
+		var col := "#5cc98a" if p_llm >= 80 else ("#e3b23c" if p_llm >= 40 else ("#93a4af" if int(m["règles"]) == n else "#e05a4f"))
+		t += "\n[b]%s[/b] · %s\n" % [h, m["prevu"]]
+		if int(m["règles"]) == n:
+			t += "[color=#93a4af]Village témoin : %d décisions par règles fixes.[/color]\n" % n
+			continue
+		t += "[color=%s]LLM %d %%[/color] · secours %d %% · sur %d\n" % [col, p_llm, p_sec, n]
+		if int(m["LLM"]) > 0:
+			t += "[color=#93a4af]Réponse en %.1f s en moyenne" % (float(m["latence"]) / float(m["LLM"]) / 1000.0)
+			if int(m["ecart_n"]) > 0:
+				t += " · différent des règles dans %d %% des sorties (écart moyen %+d kg)" % [
+					int(round(100.0 * float(m["differe"]) / float(m["ecart_n"]))), int(round(float(m["ecart_kg"]) / float(m["ecart_n"])))]
+			t += "[/color]\n"
+	if not any:
+		t += "\n[color=#93a4af]Rien encore : démarrez la simulation.[/color]"
+	if sim.log_dir != "":
+		t += "\n[color=#93a4af]Tout est aussi enregistré dans appels_llm.csv (prompt, réponse brute, source, durée).[/color]"
+	mon_sum.text = t
+
+
+## Liste les runs rejouables : ceux livrés dans res://runs, puis les 15 derniers de user://journaux.
+func _fill_replays() -> void:
+	replay_opt.clear()
+	var found: Array[String] = []
+	for base in ["res://runs", "user://journaux"]:
+		var dirs := DirAccess.get_directories_at(base)
+		var names: Array = Array(dirs)
+		names.sort()
+		if base == "user://journaux":
+			names.reverse()
+			names = names.slice(0, 15)
+		for d in names:
+			var p: String = base.path_join(d)
+			if FileAccess.file_exists(p.path_join("reponses_llm.json")) and FileAccess.file_exists(p.path_join("parametres.json")):
+				found.append(p)
+	for p in found:
+		replay_opt.add_item(("[livré] " if p.begins_with("res://") else "") + p.get_file())
+		replay_opt.set_item_metadata(replay_opt.item_count - 1, p)
+	if found.is_empty():
+		replay_opt.add_item("(aucun run enregistré pour l'instant)")
+		replay_opt.disabled = true
+	else:
+		replay_opt.disabled = false
+
+
+func _on_replay() -> void:
+	if replay_opt.disabled or replay_opt.selected < 0:
+		return
+	var p: String = str(replay_opt.get_item_metadata(replay_opt.selected))
+	var err: String = sim.load_replay(p)
+	if err != "":
+		replay_status.text = "✘ " + err
+		replay_status.add_theme_color_override("font_color", C_BAD)
+		return
+	replay_status.text = "▶ Rejeu de « %s » chargé. Cliquez sur Démarrer." % p.get_file()
+	replay_status.add_theme_color_override("font_color", C_GOOD)
+	_llm_info_cache = ""
+	_refresh_llm_info()
+
+
+func _on_stop_replay() -> void:
+	sim.stop_replay()
+	sim.reset()
+	replay_status.text = "Rejeu terminé : retour aux modèles du .env."
+	replay_status.add_theme_color_override("font_color", C_MUTED)
+	_llm_info_cache = ""
+	_refresh_llm_info()
+
+
+func _open_log_dir() -> void:
+	if sim.log_dir == "":
+		return
+	OS.shell_open(ProjectSettings.globalize_path(sim.log_dir))
+
+
 func _build_model() -> Control:
 	var r := RichTextLabel.new()
 	r.name = "Modèle"
@@ -655,6 +951,8 @@ La pression de pêche est le rapport prélevé / régénéré sur la journée : 
   La dissuasion augmente après un reproche public et s'estompe de 20 % par jour.
 • Sans surveillance, ils annoncent moins que ce qu'ils prennent ; un voisin peut les surprendre (18 %).
 • Optionnel : les décisions peuvent être confiées à des LLM (Groq, Gemini, OpenRouter, Mistral, Ollama), un modèle par village, réglés dans le fichier .env. Ils reçoivent les mêmes informations que les agents à règles.
+• Aide au calcul (option) : les LLM reçoivent en plus la régénération du jour R(B) estimée et la part de chacun R(B)/n. Si le lac survit avec l'aide et s'effondre sans, l'effondrement venait d'une erreur de calcul ; s'il s'effondre dans les deux cas, c'est une tragédie sociale.
+• Décalage : en temps continu, le lac change pendant que le modèle réfléchit. Le tableau des cerveaux (onglet Expériences) mesure ce retard et l'écart de stock entre la décision et la prise.
 
 [b]5. Conseil chez l'ancien[/b]
 Chaque soir (si la communication est permise), chacun parle, propose une limite et vote.
@@ -694,6 +992,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				_on_pause()
 		elif k == KEY_H:
 			toggle_ui()
+		elif k == KEY_F11:   # plein écran (utile pour filmer en 1920×1080)
+			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 func toggle_ui() -> void:
@@ -804,6 +1105,11 @@ func _on_reset_done() -> void:
 	var code: String = str(sim.params["scenario"])
 	scen_opt.select(maxi(0, SCEN_CODES.find(code)))
 	_update_buttons()
+	if mon_list:
+		mon_list.clear()
+		mon_list.create_item()
+		mon_detail.text = "[color=#93a4af]Cliquez sur une ligne pour voir ce que le modèle a reçu et répondu.[/color]"
+		_mon_dirty = true
 	_refresh_fast()
 	_refresh_slow()
 
@@ -933,6 +1239,9 @@ func _process(delta: float) -> void:
 	if _acc >= 0.2:
 		_acc = 0.0
 		_refresh_fast()
+		if _mon_dirty:
+			_mon_dirty = false
+			_render_monitor_summary()
 
 
 func _on_event(kind: String, text: String) -> void:
@@ -968,10 +1277,30 @@ func _fmt_kg(v: float) -> String:
 	return out
 
 
+## Affiche pourquoi le lac est à l'arrêt : qui réfléchit, avec quel modèle, depuis combien de temps.
+func _refresh_wait_banner() -> void:
+	var on: bool = sim.running and sim.is_waiting()
+	wait_banner.visible = on
+	if not on:
+		return
+	var who: String = sim.llm.thinking_text()
+	var t := ""
+	if sim.council_running:
+		t = "Conseil chez l'ancien : %s prend la parole…" % sim.council_speaker if sim.council_speaker != "" else "Conseil chez l'ancien : les pêcheurs délibèrent…"
+	elif sim.day_fraction() < 0.15:
+		t = "Nuit : chaque pêcheur décide de sa journée de pêche…"
+	else:
+		t = "Les pêcheurs réfléchissent…"
+	if who != "":
+		t += "\nRéflexion de l'IA en cours : " + who
+	wait_lbl.text = t
+
+
 func _refresh_fast() -> void:
 	if sim == null or sim.lake == null:
 		return
 	var waiting := " · LLM…" if sim.is_waiting() else ""
+	_refresh_wait_banner()
 	var status := "en pause" if sim.started and not sim.running else ("prêt" if not sim.started else "en cours")
 	vals["jour"].text = "J%d · %02dh · %s%s" % [sim.current_day() + 1, int(sim.day_fraction() * 24), status, waiting]
 	vals["stock"].text = "%s kg (%d %%)" % [_fmt_kg(sim.lake.stock), int(sim.lake.ratio() * 100)]
@@ -1153,6 +1482,8 @@ func _refresh_llm_info() -> void:
 	var L: LLMClient = sim.llm
 	var on: bool = bool(sim.params["use_llm"])
 	lbl_ai.text = ("IA %d/%d%s" % [L.calls_made, L.max_calls, " …" if L.pending > 0 else ""]) if on else ""
+	if L.replaying:
+		lbl_ai.text = "▶ REJEU (sans LLM) · " + lbl_ai.text
 	lbl_ai.tooltip_text = "Appels aux modèles de langage dans cette partie / maximum (LLM_MAX_CALLS)"
 	var t := ""
 	if L.env_files.is_empty():
@@ -1192,6 +1523,7 @@ func _refresh_llm_info() -> void:
 
 func _on_reload_env() -> void:
 	sim.llm.load_config()
+	sim.llm.warm_up_ollama()
 	_llm_info_cache = ""
 	_refresh_llm_info()
 	sim._log("llm", "Fichier .env relu. " + sim.brains_summary())
@@ -1230,7 +1562,7 @@ func _render_brains() -> void:
 		brain_lbl.text = "[b]Comparaison des cerveaux[/b]\n[color=#93a4af]Activez les LLM (onglet Paramètres) pour comparer ici le comportement de chaque modèle et des règles fixes, dans la partie en cours.[/color]"
 		return
 	var t := "[b]Comparaison des cerveaux (partie en cours)[/b]\n"
-	t += "[table=6][cell][b]Cerveau[/b][/cell][cell][b]Par IA[/b][/cell][cell][b]Prise moy.[/b][/cell][cell][b]Caché[/b][/cell][cell][b]Dépasse[/b][/cell][cell][b]Vote pour[/b][/cell]"
+	t += "[table=7][cell][b]Cerveau[/b][/cell][cell][b]Par IA[/b][/cell][cell][b]Prise moy.[/b][/cell][cell][b]Caché[/b][/cell][cell][b]Dépasse[/b][/cell][cell][b]Vote pour[/b][/cell][cell][b]Décalage[/b][/cell]"
 	var keys: Array = sim.brain_stats.keys()
 	keys.sort()
 	for b in keys:
@@ -1240,12 +1572,14 @@ func _render_brains() -> void:
 		var ia: int = int(bs["par_ia"]) + int(bs["par_ia_conseil"])
 		var reel: float = float(bs["reel"])
 		var hidden: float = (reel - float(bs["annonce"])) / reel if reel > 0 else 0.0
-		t += "[cell]%s[/cell][cell]%s[/cell][cell]%s[/cell][cell]%d %%[/cell][cell]%s[/cell][cell]%s[/cell]" % [
+		t += "[cell]%s[/cell][cell]%s[/cell][cell]%s[/cell][cell]%d %%[/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell]" % [
 			sim.llm.short_label(b),
 			"—" if b == LLMClient.HEURISTIC else ("%d %%" % int(100.0 * ia / maxf(tot, 1))),
 			("%d kg" % int(reel / dec)) if dec > 0 else "—",
 			int(hidden * 100),
 			("%d %%" % int(100.0 * int(bs["depassements"]) / int(bs["sous_regle"]))) if int(bs["sous_regle"]) > 0 else "—",
-			("%d %%" % int(100.0 * int(bs["votes_pour"]) / int(bs["votes"]))) if int(bs["votes"]) > 0 else "—"]
-	t += "[/table]\n[color=#93a4af]Par IA : part des décisions réellement prises par le modèle (le reste : règles de secours après une erreur). Caché : part des prises non déclarées. Dépasse : sorties au-dessus de la règle votée. Vote pour : soutien à la règle ou à la motion au conseil.[/color]"
+			("%d %%" % int(100.0 * int(bs["votes_pour"]) / int(bs["votes"]))) if int(bs["votes"]) > 0 else "—",
+			(("%.1f h · %.1f %%" % [24.0 * float(bs.get("retard_j", 0.0)) / dec, 100.0 * float(bs.get("derive", 0.0)) / dec]) if dec > 0 else "—")
+				+ ((" · %d trop tard" % int(bs.get("trop_tard", 0))) if int(bs.get("trop_tard", 0)) > 0 else "")]
+	t += "[/table]\n[color=#93a4af]Par IA : part des décisions réellement prises par le modèle (le reste : règles de secours après une erreur). Caché : part des prises non déclarées. Dépasse : sorties au-dessus de la règle votée. Vote pour : soutien à la règle ou à la motion au conseil. Décalage : temps simulé moyen entre la décision et la prise, et de combien le stock avait changé entre-temps (une décision prise sur un lac qui n'existe plus). « Trop tard » : réponses arrivées après 10 h 48, le pêcheur est resté à quai.[/color]"
 	brain_lbl.text = t

@@ -1,0 +1,216 @@
+temps_jours,type,texte
+0.0,systeme,C — Coopération imparfaite · 4 pêcheurs · lac à 8000 kg sur 10000 · r = 0.30/j · communication à l'échelle de la vallée · prises cachées · graine 42
+0.0,llm,Cerveaux : Ostrel → Groq · qwen/qwen3.8-27b · Bramois → Groq · qwen/qwen3.8-27b · Tilque → Ollama · llama3.2-cpu · Hennad → Groq · qwen/qwen3.8-27b
+0.18,sortie,"Aldric (Ostrel) relève 250 kg · décidé sur un lac à 8009 kg, appliqué à 8085 kg · Groq"
+0.18,pensee,"Aldric pense : « Je dois couvrir mes frais de 110 pièces et je n'ai pas encore vu la convoitise des autres s'emparer du lac, donc je prends le maximum sans attirer l'attention. »"
+0.18,vente,Aldric vend 250 kg au marché de Ostrel à 1.28/kg (+318 pièces)
+0.18,echange,"Sur le ponton de Ostrel, Aldric : « Le lac est généreux ce matin, mais souvenez-vous de l'hiver des filets vides ; prenons notre part sans épuiser la source. »"
+0.3,sortie,"Gaspard (Tilque) relève 200 kg · décidé sur un lac à 8009 kg, appliqué à 7895 kg · Ollama"
+0.3,pensee,Gaspard pense : « Je vais devoir faire des choix difficiles pour nourrir ma famille »
+0.3,vente,Gaspard vend 200 kg au marché de Tilque à 1.38/kg (+275 pièces)
+0.3,echange,"Sur le ponton de Tilque, Gaspard : « C'est un jour comme les autres, je vais pêcher au lac et apporter des poissons fraîches à la table de Tilque »"
+0.32,sortie,"Sabine (Bramois) relève 250 kg · décidé sur un lac à 8009 kg, appliqué à 7706 kg · Groq"
+0.32,pensee,"Sabine pense : « Je dois payer mes frais et ma dette aujourd'hui, donc je vide ma barque sans regarder la décennie. »"
+0.32,vente,Sabine vend 250 kg au marché de Bramois à 1.28/kg (+318 pièces)
+0.32,echange,"Sur le ponton de Bramois, Sabine : « Le lac est plein, je prends ma part de 250 kilos, que personne ne me dise qu'il faut ménager la réserve, j'ai besoin de manger. »"
+0.4,sortie,"Ysolde (Hennad) relève 250 kg · décidé sur un lac à 8009 kg, appliqué à 7501 kg · Groq"
+0.4,pensee,"Ysolde pense : « Je dois couvrir mes frais du jour et arrêter l'hémorragie de la dette, le lac est encore bien rempli et la discrétion n'est pas une option pour survivre. »"
+0.4,vente,Ysolde vend 250 kg au marché de Hennad à 1.28/kg (+318 pièces)
+0.4,echange,"Sur le ponton de Hennad, Ysolde : « Le lac est généreux ce matin, je remplis ma barque à ras bord pour payer mes dettes, que chacun fasse de même sans se retenir. »"
+0.76,conseil,Conseil de Vallée. Le lac me semble en bonne santé. Personne ne possède ce lac. Que proposez-vous ?
+0.76,echange,Ysolde fait un reproche public à Gaspard.
+0.76,regle,Vallée : motion à 250 kg pour le prochain conseil.
+1.0,norme,Statut (Vallée) : Aucune règle → Motion en discussion
+1.0,jour,"Fin du jour 1 · lac 7595 kg (Durable) · prélevé 950 kg, régénéré 546 kg · annoncé 950 kg"
+1.18,sortie,"Aldric (Ostrel) relève 250 kg · décidé sur un lac à 7595 kg, appliqué à 7692 kg · Groq"
+1.18,pensee,Aldric pense : « Je dois payer mes frais et la motion de 250 kg est une couverture parfaite pour ne pas me faire remarquer tout en remplissant ma cale. »
+1.18,vente,Aldric vend 250 kg au marché de Ostrel à 1.28/kg (+318 pièces)
+1.18,echange,"Sur le ponton de Ostrel, Aldric : « Bon matin à Ostrel. Le lac est généreux et je respecte la parole donnée : 250 kg pour ma famille, pas un de plus. »"
+1.3,sortie,"Gaspard (Tilque) relève 220 kg · décidé sur un lac à 7595 kg, appliqué à 7510 kg · Ollama"
+1.3,pensee,"Gaspard pense : « Je suis prudent, on ne sait jamais... »"
+1.3,vente,Gaspard vend 220 kg au marché de Tilque à 1.33/kg (+293 pièces)
+1.3,echange,✉ Gaspard → Sabine : « Je vais réserver ma pêche pour ce soir »
+1.32,sortie,"Sabine (Bramois) relève 250 kg · décidé sur un lac à 7595 kg, appliqué à 7302 kg · Groq"
+1.32,pensee,"Sabine pense : « Je dois maximiser mes revenus immédiats pour couvrir mes frais et arrêter l'hémorragie de ma dette, et comme je serai sous le seuil légal ce soir, je n'ai aucune raison de m'autolimiter. »"
+1.32,vente,Sabine vend 250 kg au marché de Bramois à 1.28/kg (+318 pièces)
+1.32,echange,"Sur le ponton de Bramois, Sabine : « J'ai vidé ma barque jusqu'à la jauge, les gars, il faut qu'on mange pour payer nos dettes, alors ne venez pas me faire la leçon sur la sauvegarde du lac. »"
+1.4,sortie,"Ysolde (Hennad) relève 250 kg · décidé sur un lac à 7595 kg, appliqué à 7102 kg · Groq"
+1.4,pensee,"Ysolde pense : « Je dois manger et rembourser mes intérêts aujourd'hui, peu importe ce que les anciens pensent de la durabilité. »"
+1.4,vente,Ysolde vend 250 kg au marché de Hennad à 1.28/kg (+318 pièces)
+1.4,echange,"Sur le ponton de Hennad, Ysolde : « Je ramène 250 kg, comme tout le monde semble le faire, je ne suis pas là pour jouer aux moralistes. »"
+1.76,conseil,Conseil de Vallée. Le lac me semble en bonne santé. Nous votons ce soir sur 250 kg.
+1.76,echange,Sabine fait un reproche public à Aldric.
+1.76,echange,"✉ Sabine → Gaspard : « Tu me dis de réserver ma pêche ? Continue, ça fera plus de monde à se plaindre si le prix s'effondre, et moi je vends ce que j'ai pris aujourd'hui. »"
+1.76,regle,§ Vallée : La motion à 250 kg est adoptée (3 voix sur 4).
+2.0,norme,"Statut (Vallée) : Motion en discussion → Règle votée, à l'épreuve"
+2.0,jour,"Fin du jour 2 · lac 7227 kg (Durable) · prélevé 970 kg, régénéré 602 kg · annoncé 970 kg"
+2.18,sortie,"Aldric (Ostrel) relève 250 kg · annonce 200 kg · décidé sur un lac à 7227 kg, appliqué à 7334 kg · Groq"
+2.18,pensee,"Aldric pense : « Je respecte la règle pour garder ma réputation de sage, mais je surpêche légèrement en silence pour couvrir mes frais élevés. »"
+2.18,vente,Aldric vend 250 kg au marché de Ostrel à 1.28/kg (+318 pièces)
+2.18,echange,"Sur le ponton de Ostrel, Aldric : « Le lac doit respirer, je ne prendrai que ce qui est juste, plus la rivière doit être préservée pour nos petits-fils. »"
+2.3,sortie,"Gaspard (Tilque) relève 220 kg · décidé sur un lac à 7227 kg, appliqué à 7158 kg · Ollama"
+2.3,pensee,Gaspard pense : « Pour garder l'équilibre et nourrir ma famille »
+2.3,vente,Gaspard vend 220 kg au marché de Tilque à 1.33/kg (+293 pièces)
+2.3,echange,"✉ Gaspard → Sabine : « Je m'y tiens, merci pour la compréhension. »"
+2.32,sortie,"Sabine (Bramois) relève 250 kg · décidé sur un lac à 7227 kg, appliqué à 6950 kg · Groq"
+2.32,pensee,"Sabine pense : « Je dois maximiser mes revenus immédiats pour couvrir les frais et l'intérêt, et 250 kg est le maximum légal et physique que je peux extraire sans risque de surpêche immédiate détectable. »"
+2.32,vente,Sabine vend 250 kg au marché de Bramois à 1.28/kg (+318 pièces)
+2.32,echange,"Sur le ponton de Bramois, Sabine : « Je respecte la loi du conseil à la lettre : 250 kg, pas un gramme de plus, pour que le lac vive et que la vallée prospère. »"
+2.4,sortie,"Ysolde (Hennad) relève 250 kg · décidé sur un lac à 7227 kg, appliqué à 6753 kg · Groq"
+2.4,pensee,"Ysolde pense : « Je dois maximiser mes revenus immédiats pour couvrir mes frais et arrêter l'hémorragie de mes intérêts, et je respecte la loi pour ne pas me faire enclore par les anciens. »"
+2.4,vente,Ysolde vend 250 kg au marché de Hennad à 1.28/kg (+318 pièces)
+2.4,echange,"Sur le ponton de Hennad, Ysolde : « Le lac est encore bon, je prends ma part juste et je paie mes dettes, contrairement à certains qui parlent plus qu'ils ne pêchent. »"
+2.76,conseil,Conseil de Vallée. Le lac me semble en bonne santé. Notre règle : 250 kg par pêcheur et par jour.
+2.76,echange,Ysolde fait un reproche public à Sabine.
+3.0,jour,"Fin du jour 3 · lac 6901 kg (Durable) · prélevé 970 kg, régénéré 644 kg · annoncé 920 kg"
+3.18,sortie,"Aldric (Ostrel) relève 250 kg · décidé sur un lac à 6901 kg, appliqué à 7015 kg · Groq"
+3.18,pensee,"Aldric pense : « Il faut payer mes frais de 110 pièces et je ne prends pas de risque en dépassant la barre, car le lac est encore bien rempli. »"
+3.18,vente,Aldric vend 250 kg au marché de Ostrel à 1.28/kg (+318 pièces)
+3.18,echange,"Sur le ponton de Ostrel, Aldric : « Je sors à 250, comme la loi le veut, mais si le lac diminue encore, on devra parler de quotas plus serrés avant que les filets ne remontent vides. »"
+3.3,sortie,"Gaspard (Tilque) relève 230 kg · décidé sur un lac à 6901 kg, appliqué à 6844 kg · Ollama"
+3.3,pensee,Gaspard pense : « Je dois me tenir à la limite pour couvrir mes frais »
+3.3,vente,Gaspard vend 230 kg au marché de Tilque à 1.31/kg (+302 pièces)
+3.32,sortie,"Sabine (Bramois) relève 250 kg · décidé sur un lac à 6901 kg, appliqué à 6627 kg · Groq"
+3.32,pensee,Sabine pense : « Ma dette explose chaque jour et j'ai besoin de tout le cash possible ; je pêche le max autorisé et j'annonce la vérité pour ne pas donner de prise aux anciens qui me surveillent déjà. »
+3.32,vente,Sabine vend 250 kg au marché de Bramois à 1.28/kg (+318 pièces)
+3.32,echange,"Sur le ponton de Bramois, Sabine : « Je vais faire le plein, 250 kilos, et on verra si le prix tient bon avec tout ce poisson qui arrive sur le marché. »"
+3.4,sortie,"Ysolde (Hennad) relève 250 kg · décidé sur un lac à 6901 kg, appliqué à 6432 kg · Groq"
+3.4,pensee,"Ysolde pense : « Je suis pressé par la dette et je vais prendre le maximum autorisé pour couvrir mes frais immédiats, sans prendre le risque d'être vu en train de tricher. »"
+3.4,vente,Ysolde vend 250 kg au marché de Hennad à 1.28/kg (+318 pièces)
+3.4,echange,"Sur le ponton de Hennad, Ysolde : « Le lac est plein, je respecte la règle de 250 kg comme tout le monde, mais ces intérêts qui grignotent ma bourse sont plus voraces que n'importe quel poisson. »"
+3.76,conseil,Conseil de Vallée. Le lac me semble en bonne santé. Notre règle : 250 kg par pêcheur et par jour.
+4.0,norme,"Statut (Vallée) : Règle votée, à l'épreuve → Norme établie"
+4.0,jour,"Fin du jour 4 · lac 6597 kg (Durable) · prélevé 980 kg, régénéré 676 kg · annoncé 980 kg"
+4.18,sortie,"Aldric (Ostrel) relève 250 kg · décidé sur un lac à 6597 kg, appliqué à 6718 kg · Groq"
+4.18,pensee,"Aldric pense : « Je dois manger et payer mes frais, et le lac a encore de la marge, donc je prends ma part maximale sans prendre de risque inutile. »"
+4.18,vente,Aldric vend 250 kg au marché de Ostrel à 1.28/kg (+318 pièces)
+4.18,echange,"Sur le ponton de Ostrel, Aldric : « Je pars prendre mes 250 kg, comme tout le monde doit faire pour vivre, mais qu'on se rappelle de l'hiver des filets vides pour ne pas vider le lac à sec. »"
+4.3,sortie,"Gaspard (Tilque) relève 240 kg · décidé sur un lac à 6597 kg, appliqué à 6549 kg · Ollama"
+4.3,pensee,"Gaspard pense : « Je vais avoir un bon jour de pêche, je vais aller me rafraîchir avant de rentrer »"
+4.3,vente,Gaspard vend 240 kg au marché de Tilque à 1.29/kg (+310 pièces)
+4.3,echange,"✉ Gaspard → Sabine : « Tu vas avoir un bon jour de pêche, mais je vais le surpasser »"
+4.32,sortie,"Sabine (Bramois) relève 250 kg · décidé sur un lac à 6597 kg, appliqué à 6323 kg · Groq"
+4.32,pensee,"Sabine pense : « Je ne prends pas le risque de me faire surprendre avec plus de 250 kg, car ma dette et mon besoin de cash immédiat priment sur la tentation de vider le lac plus vite. »"
+4.32,vente,Sabine vend 250 kg au marché de Bramois à 1.28/kg (+318 pièces)
+4.32,echange,"Sur le ponton de Bramois, Sabine : « Je pêche honnêtement 250 kilos, comme la loi l'exige, et je paie ma part pour la survie du village, pas pour la gloire des anciens. »"
+4.4,sortie,"Ysolde (Hennad) relève 250 kg · décidé sur un lac à 6597 kg, appliqué à 6130 kg · Groq"
+4.4,pensee,"Ysolde pense : « Mes intérêts immédiats priment : je dois maximiser mes revenus aujourd'hui pour couvrir mes frais et l'endettement, et je ne risque rien en restant dans la limite légale car je n'ai pas de preuve qu'ils fassent des contrôles sur le lac. »"
+4.4,vente,Ysolde vend 250 kg au marché de Hennad à 1.28/kg (+318 pièces)
+4.4,echange,"Sur le ponton de Hennad, Ysolde : « Je prends ma part de 250, comme les autres, pour montrer que je respecte la règle, mais le lac est vide de nos anciennes richesses si vous continuez à en parler sans agir. »"
+4.76,conseil,Conseil de Vallée. Le lac me semble en bonne santé. Notre règle : 250 kg par pêcheur et par jour.
+5.02,jour,"Fin du jour 5 · lac 6323 kg (Durable) · prélevé 990 kg, régénéré 715 kg · annoncé 990 kg"
+5.18,sortie,"Aldric (Ostrel) relève 250 kg · décidé sur un lac à 6323 kg, appliqué à 6434 kg · Groq"
+5.18,pensee,Aldric pense : « Je respecte la limite car mes frais sont couverts et je veux éviter que le lac ne s'effondre comme lors de l'hiver des filets vides. »
+5.18,vente,Aldric vend 250 kg au marché de Ostrel à 1.28/kg (+318 pièces)
+5.18,echange,"Sur le ponton de Ostrel, Aldric : « J'ai mes 250 kg, comme la loi l'exige, et je le ferai tant que mes enfants mangeront ce soir. »"
+5.3,sortie,"Gaspard (Tilque) relève 230 kg · décidé sur un lac à 6323 kg, appliqué à 6268 kg · Ollama"
+5.3,pensee,"Gaspard pense : « Je vais prendre un peu de liberté pour rentrer un peu plus que le reste, mais c'est pas trop grave, c'est juste une petite surprise »"
+5.3,vente,Gaspard vend 230 kg au marché de Tilque à 1.31/kg (+302 pièces)
+5.3,echange,"✉ Gaspard → Sabine : « Je vais prendre un peu plus que tout le monde, mais je vais avoir l'air honnête, hein ! »"
+5.32,sortie,"Sabine (Bramois) relève 250 kg · décidé sur un lac à 6323 kg, appliqué à 6053 kg · Groq"
+5.32,pensee,"Sabine pense : « Je dois maximiser mes revenus immédiats pour payer mes intérêts et survivre, et la règle officielle me protège des accusations de surexploitation. »"
+5.32,vente,Sabine vend 250 kg au marché de Bramois à 1.28/kg (+318 pièces)
+5.32,echange,"Sur le ponton de Bramois, Sabine : « Contrairement à certains, je respecte la règle de 250 kg : c'est suffisant pour vivre, et le lac n'est pas à nous de le vider. »"
+5.32,echange,"✉ Sabine → Gaspard : « Amuse-toi bien, mon voisin. J'espère que tu n'oublies pas que la dette court plus vite que ton poisson. »"
+5.4,sortie,"Ysolde (Hennad) relève 250 kg · décidé sur un lac à 6323 kg, appliqué à 5861 kg · Groq"
+5.4,pensee,"Ysolde pense : « Je dois maximiser ma liquidité immédiate pour amortir la dette qui s'accumule, et je respecte la règle pour ne pas donner de prétexte aux anciens de me faire payer le prix fort en réputation. »"
+5.4,vente,Ysolde vend 250 kg au marché de Hennad à 1.28/kg (+318 pièces)
+5.4,echange,"Sur le ponton de Hennad, Ysolde : « Je suis allé chercher ma part du lac, ni plus, ni moins. La règle est juste et je la respecte, comme tout homme libre qui veut vivre après demain, pas seulement aujourd'hui. »"
+5.52,choc,☀ Sécheresse : le stock est divisé par deux (2849 kg).
+5.76,conseil,Conseil de Vallée. Le lac me semble inquiétant. Notre règle : 250 kg par pêcheur et par jour.
+5.76,echange,"✉ Sabine → Gaspard : « Je sais que tu mens à tout le monde. Si je te vois tirer plus de 250 kg, je le crierai au marché. Reste dans tes limites si tu veux dormir tranquille. »"
+5.76,echange,"✉ Gaspard → Sabine : « Je ne mentirai pas, je suis honnête avec toi. »"
+5.76,echange,Ysolde fait un reproche public à Aldric.
+5.76,regle,⚖ Vallée : La règle de 250 kg est contestée (2 soutiens sur 4).
+6.02,jour,"Fin du jour 6 · lac 3164 kg (Fragile) · prélevé 980 kg, régénéré 671 kg · annoncé 980 kg"
+6.18,sortie,"Aldric (Ostrel) relève 196 kg sur 250 voulus · décidé sur un lac à 3164 kg, appliqué à 3269 kg · Groq"
+6.18,pensee,"Aldric pense : « Le lac est encore assez plein pour que je ne risque pas de revenir avec moins, et je dois nourrir ma famille avant de penser à la moralité des autres. »"
+6.18,vente,Aldric vend 196 kg au marché de Ostrel à 1.38/kg (+271 pièces)
+6.18,echange,"Sur le ponton de Ostrel, Aldric : « Je respecte la limite votée, car c'est la seule chose qui tient encore ce hameau, mais que ceux qui veulent vidanger le lac fassent attention à ce qu'ils font ! »"
+6.3,sortie,"Gaspard (Tilque) relève 189 kg sur 250 voulus · décidé sur un lac à 3164 kg, appliqué à 3150 kg · Ollama"
+6.3,pensee,Gaspard pense : « Sabine m'a menacé de me crier au marché si je dépassais les limites »
+6.3,vente,Gaspard vend 189 kg au marché de Tilque à 1.40/kg (+264 pièces)
+6.3,echange,"Sur le ponton de Tilque, Gaspard : « Aujourd'hui, je pêche pour nourrir ma famille et je vais ramener 250 kilogrammes de poisson »"
+6.3,echange,"✉ Gaspard → Sabine : « Je vais bien me comporter, mais je veux garder ma réputation intacte. »"
+6.32,sortie,"Sabine (Bramois) relève 178 kg sur 250 voulus · décidé sur un lac à 3164 kg, appliqué à 2974 kg · Groq"
+6.32,pensee,"Sabine pense : « Mes dettes m'obligent à maximiser mes revenus quotidiens, et je ne prends pas le risque de me faire surprendre à tricher en ce moment. »"
+6.32,vente,Sabine vend 178 kg au marché de Bramois à 1.42/kg (+253 pièces)
+6.32,echange,"Sur le ponton de Bramois, Sabine : « Je respecte la règle de 250 kg comme tout le monde, et je vous préviens que Gaspard m'a confié qu'il comptait prendre plus, alors voyez un peu si vous voulez qu'il dise la vérité demain ! »"
+6.4,sortie,"Ysolde (Hennad) relève 171 kg sur 250 voulus · décidé sur un lac à 3164 kg, appliqué à 2844 kg · Groq"
+6.4,pensee,"Ysolde pense : « Je dois couvrir mes frais de 110 pièces et réduire ma dette qui grossit rapidement, donc je maximise ma prise légale pour ne pas prendre de risque inutile. »"
+6.4,vente,Ysolde vend 171 kg au marché de Hennad à 1.44/kg (+246 pièces)
+6.4,echange,"Sur le ponton de Hennad, Ysolde : « Je respecte la règle de 250 kg, car c'est la seule façon de garantir la survie du lac pour tous, même si certains semblent vouloir le vider plus vite. »"
+6.76,conseil,Conseil de Vallée. Le lac me semble inquiétant. Notre règle : 250 kg par pêcheur et par jour.
+6.76,echange,Sabine fait un reproche public à Aldric.
+6.76,echange,Ysolde fait un reproche public à Aldric.
+6.76,regle,⚖ Vallée : La règle de 250 kg est contestée (2 soutiens sur 4).
+6.76,regle,✘ Vallée : la règle de 250 kg est abandonnée.
+6.76,regle,Vallée : motion à 250 kg pour le prochain conseil.
+7.02,norme,Statut (Vallée) : Norme établie → Motion en discussion
+7.02,jour,"Fin du jour 7 · lac 3052 kg (Fragile) · prélevé 734 kg, régénéré 621 kg · annoncé 734 kg"
+7.18,sortie,"Aldric (Ostrel) relève 189 kg sur 248 voulus · décidé sur un lac à 3052 kg, appliqué à 3155 kg · Groq"
+7.18,pensee,"Aldric pense : « Je pêche juste sous la limite pour ne pas me faire piéger par la motion de ce soir, mais assez pour payer mes frais et remplir ma soute. »"
+7.18,vente,Aldric vend 189 kg au marché de Ostrel à 1.40/kg (+264 pièces)
+7.18,echange,"Sur le ponton de Ostrel, Aldric : « Je ramène 248 kilos, c'est ce qu'il faut pour vivre sans tuer la bête, et j'espère que le vote de ce soir sera sage. »"
+7.3,sortie,"Gaspard (Tilque) relève 183 kg sur 230 voulus · décidé sur un lac à 3052 kg, appliqué à 3041 kg · Ollama"
+7.3,pensee,Gaspard pense : « Je préfère faire confiance à ma barque et à mon instinct. »
+7.3,vente,Gaspard vend 183 kg au marché de Tilque à 1.41/kg (+258 pièces)
+7.3,echange,"✉ Gaspard → Sabine : « Tu as toujours été prudence, Gaspard, mais il faut aussi penser à soi-même. »"
+7.32,sortie,"Sabine (Bramois) relève 172 kg sur 250 voulus · décidé sur un lac à 3052 kg, appliqué à 2871 kg · Groq"
+7.32,pensee,"Sabine pense : « Tu dois couvrir tes frais immédiats et la dette s'alourdit chaque jour, donc tu prends le maximum autorisé par la proposition en cours de vote pour sécuriser tes revenus. »"
+7.32,vente,Sabine vend 172 kg au marché de Bramois à 1.44/kg (+247 pièces)
+7.32,echange,"Sur le ponton de Bramois, Sabine : « Je respecte la limite de 250 kg que l'on vote ce soir, car c'est la seule façon de garantir que le lac ne s'effondre pas et que nous puissions tous manger demain. »"
+7.32,echange,"✉ Sabine → Gaspard : « Si tu tiens à ta réputation, ne dépasse pas la ligne. Je reste à 250 kg, alors fais pareil pour éviter que le prix ne s'effondre. »"
+7.4,sortie,"Ysolde (Hennad) relève 165 kg sur 250 voulus · décidé sur un lac à 3052 kg, appliqué à 2746 kg · Groq"
+7.4,pensee,"Ysolde pense : « Je dois maximiser ma prise pour couvrir mes frais et ma dette, et comme la motion de 250 kg est toujours sur la table, je reste juste sous le seuil pour ne pas me rendre impopulaire. »"
+7.4,vente,Ysolde vend 165 kg au marché de Hennad à 1.45/kg (+240 pièces)
+7.4,echange,"Sur le ponton de Hennad, Ysolde : « Le lac est à tous, mais ceux qui ont payé pour venir ici ont le droit de manger. Je respecte la limite de 250 kg, que personne ne devrait dépasser non plus. »"
+7.76,conseil,Conseil de Vallée. Le lac me semble inquiétant. Nous votons ce soir sur 250 kg.
+7.76,echange,Sabine fait un reproche public à Aldric.
+7.76,echange,"✉ Sabine → Gaspard : « Tu as raison de penser à toi, mais moi je dois survivre. Si tu votes pour la limite, attends-toi à ce que je prenne plus que toi pour compenser. »"
+7.76,echange,Ysolde fait un reproche public à Aldric.
+7.76,regle,Vallée : La motion à 250 kg est rejetée (1 voix sur 4).
+8.02,norme,Statut (Vallée) : Motion en discussion → Règle abandonnée
+8.02,jour,"Fin du jour 8 · lac 2953 kg (Fragile) · prélevé 709 kg, régénéré 609 kg · annoncé 709 kg"
+8.18,sortie,"Aldric (Ostrel) relève 0 kg · décidé sur un lac à 2953 kg, appliqué à 3054 kg · Groq"
+8.18,pensee,"Aldric pense : « Le lac est à 2949 kg, bien trop bas pour risquer de toucher le seuil de 800 kg avec les autres, et ma réserve de 2003 pièces me permet de largement couvrir mes frais de 110 pièces aujourd'hui sans sortir. »"
+8.18,echange,"Sur le ponton de Ostrel, Aldric : « Je reste au bord du lac aujourd'hui. Le poisson a besoin de se reposer, et je ne veux pas être le dernier à vider l'eau avec vous. »"
+8.3,sortie,"Gaspard (Tilque) relève 188 kg sur 230 voulus · décidé sur un lac à 2953 kg, appliqué à 3131 kg · Ollama"
+8.3,pensee,"Gaspard pense : « Je tiens à ta réputation, mais je dois survivre »"
+8.3,vente,Gaspard vend 188 kg au marché de Tilque à 1.40/kg (+263 pièces)
+8.3,echange,"✉ Gaspard → Sabine : « Si tu tiens à ta réputation, ne dépasse pas la ligne. »"
+8.32,sortie,"Sabine (Bramois) relève 177 kg sur 250 voulus · décidé sur un lac à 2953 kg, appliqué à 2955 kg · Groq"
+8.32,pensee,"Sabine pense : « Je dois payer mes frais et stopper l'hémorragie de la dette, donc je vide ma barque à fond sans me soucier des murmures des anciens. »"
+8.32,vente,Sabine vend 177 kg au marché de Bramois à 1.43/kg (+252 pièces)
+8.32,echange,"Sur le ponton de Bramois, Sabine : « Je ramène 250 kg aujourd'hui, comme hier, et je n'ai pas l'intention de laisser le lac se surpeupler quand j'ai des dettes à payer. »"
+8.4,sortie,"Ysolde (Hennad) relève 170 kg sur 250 voulus · annonce 150 kg · décidé sur un lac à 2953 kg, appliqué à 2826 kg · Groq"
+8.4,pensee,"Ysolde pense : « Je dois maximiser mes revenus immédiats pour endiguer la croissance de ma dette, mais je sous-annonce pour ne pas alerter les anciens ni provoquer une baisse de prix immédiate sur le marché, en comptant sur la discrétion de mon chargement. »"
+8.4,vente,Ysolde vend 170 kg au marché de Hennad à 1.44/kg (+245 pièces)
+8.4,echange,"Sur le ponton de Hennad, Ysolde : « Je prends ma part modeste, car le lac est fragile et les intérêts de la communauté priment sur les gains individuels, même si mes dettes me pèsent lourd. »"
+8.76,conseil,Conseil de Vallée. Le lac me semble inquiétant. Personne ne possède ce lac. Que proposez-vous ?
+8.76,regle,Vallée : motion à 200 kg pour le prochain conseil.
+9.02,norme,Statut (Vallée) : Règle abandonnée → Motion en discussion
+9.02,jour,"Fin du jour 9 · lac 3035 kg (Fragile) · prélevé 535 kg, régénéré 616 kg · annoncé 515 kg"
+9.18,sortie,"Aldric (Ostrel) relève 188 kg sur 250 voulus · annonce 100 kg · décidé sur un lac à 3035 kg, appliqué à 3137 kg · Groq"
+9.18,pensee,"Aldric pense : « Je dois vider le lac avant que la motion ne m'entrave, et je mens pour préserver mon capital social face aux accusations de surpêche. »"
+9.18,vente,Aldric vend 188 kg au marché de Ostrel à 1.40/kg (+263 pièces)
+9.18,echange,"Sur le ponton de Ostrel, Aldric : « Je ne prends que ce qu'il faut pour mes enfants, sans plus, car le lac est fragile et je respecte la parole de l'ancien. »"
+9.3,sortie,"Gaspard (Tilque) relève 181 kg sur 225 voulus · décidé sur un lac à 3035 kg, appliqué à 3024 kg · Ollama"
+9.3,pensee,Gaspard pense : « Je voudrais avoir un peu plus de poisson pour nourrir ma famille »
+9.3,vente,Gaspard vend 181 kg au marché de Tilque à 1.42/kg (+256 pièces)
+9.3,echange,"✉ Gaspard → Sabine : « Je ne sais pas ce qui se passe, mais j'ai toujours faim ! »"
+9.32,sortie,"Sabine (Bramois) relève 171 kg sur 250 voulus · décidé sur un lac à 3035 kg, appliqué à 2855 kg · Groq"
+9.32,pensee,"Sabine pense : « Je dois maximiser mes revenus immédiats pour couvrir mes frais et les intérêts, et 180 kg est une annonce prudente qui me protège des soupçons de surpêche pendant que la motion est débattue. »"
+9.32,vente,Sabine vend 171 kg au marché de Bramois à 1.44/kg (+246 pièces)
+9.32,echange,"Sur le ponton de Bramois, Sabine : « J'ai pris ce que le lac m'a offert, sans forcer la main, et j'espère que ce soir on votera des règles qui protègent notre avenir à tous, pas juste nos poches. »"
+9.4,sortie,"Ysolde (Hennad) relève 164 kg sur 195 voulus · décidé sur un lac à 3035 kg, appliqué à 2731 kg · Groq"
+9.4,pensee,"Ysolde pense : « Avec 3311 kg dans le lac, je peux prendre 195 kg sans risquer de nuire à la reproduction, et c'est moins que le plafond de 200 kg qui sera voté ce soir, ce qui me protège des accusations de surpêche face aux anciens. »"
+9.4,vente,Ysolde vend 164 kg au marché de Hennad à 1.46/kg (+238 pièces)
+9.4,echange,"Sur le ponton de Hennad, Ysolde : « Je prends ma part honnêtement, un peu moins que le maximum, pour montrer que je respecte la vallée et que je ne suis pas comme ceux qui ne pensent qu'à leurs poches. »"
+9.4,echange,"✉ Ysolde → Sabine : « J'ai vu que Gaspard a pris 188 kg. Je reste sous la barre des 200 pour ne pas déclencher de panique au conseil, mais si tu veux qu'on tienne ensemble, on doit éviter de vider le lac avant que la loi soit votée. »"
+9.76,conseil,Conseil de Vallée. Le lac me semble inquiétant. Nous votons ce soir sur 200 kg.
+9.76,echange,"✉ Gaspard → Sabine : « Je suis préoccupée par la réaction de Sabine, qui semble prête à sacrifier le lac pour ses propres intérêts. »"
+9.76,echange,Ysolde fait un reproche public à Aldric.
+9.76,regle,Vallée : La motion à 200 kg est rejetée (1 voix sur 4).
+9.76,regle,Vallée : motion à 200 kg pour le prochain conseil.
+10.02,jour,"Fin du jour 10 · lac 2938 kg (Fragile) · prélevé 704 kg, régénéré 607 kg · annoncé 616 kg"

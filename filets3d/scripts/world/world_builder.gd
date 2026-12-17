@@ -1054,7 +1054,8 @@ func _process(delta: float) -> void:
 	for l in lanterns:
 		l.light_energy = 1.3 * dusk
 	# Feu du conseil : braises le jour, flammes le soir, grand feu pendant le conseil
-	var council: bool = sim.council_running or (sim.params["communication"] != "aucune" and sim.day_fraction() > 0.72 and sim.day_fraction() < 0.97 and sim.started)
+	var council_day: bool = sim.current_day() % maxi(1, int(sim.params["council_every"])) == 0
+	var council: bool = sim.council_running or (sim.params["communication"] != "aucune" and council_day and sim.day_fraction() > 0.72 and sim.day_fraction() < 0.97 and sim.started)
 	var fire_level: float = 1.0 if council else (0.55 * dusk)
 	fire.emitting = fire_level > 0.15 and atmo.quality >= 1
 	var want_amount: int = 40 if council else 22

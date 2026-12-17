@@ -1,0 +1,40 @@
+{
+  "assignment": {
+    "Bramois": "groq",
+    "Hennad": "groq",
+    "Ostrel": "groq",
+    "Tilque": "ollama"
+  },
+  "calc_help": false,
+  "capacity": 10000.0,
+  "cerveaux": {
+    "Bramois": "Groq · qwen/qwen3.8-27b",
+    "Hennad": "Groq · qwen/qwen3.8-27b",
+    "Ostrel": "Groq · qwen/qwen3.8-27b",
+    "Tilque": "Ollama · llama3.2-cpu"
+  },
+  "communication": "vallee",
+  "continuous_time": false,
+  "council_every": 1,
+  "drought_day": 0,
+  "initial_stock": 0.8,
+  "llm_max_calls": 600,
+  "modeles": {
+    "gemini": "gemini-3.8-flash",
+    "groq": "qwen/qwen3.8-27b",
+    "mistral": "mistral-small-latest",
+    "ollama": "llama3.2-cpu",
+    "openrouter": "meta-llama/llama-3.3-70b-instruct:free"
+  },
+  "opportunist_share": 0.5,
+  "per_hamlet": 1,
+  "regen_rate": 0.3,
+  "rejeu": false,
+  "rejeu_de": "",
+  "scenario": "C",
+  "seed": 42,
+  "speed": 0.08,
+  "use_llm": true,
+  "visible": false,
+  "write_logs": true
+}

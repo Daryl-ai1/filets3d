@@ -1,0 +1,11 @@
+jour,scenario,stock,stock_temoin,preleve,annonce,regeneration,cooperation,respect,pression,etat,cv_prises,statut_norme,regles,appels_llm
+1,C,7596.0,7890.0,950.0,950.0,546.0,0.0,-1.0,1.74,Durable,0.091,Motion en discussion,Vallée:-1,8
+2,C,7227.0,7797.0,970.0,970.0,602.0,0.75,1.0,1.61,Durable,0.054,"Règle votée, à l'épreuve",Vallée:250,16
+3,C,6901.0,7719.0,970.0,920.0,644.0,1.0,1.0,1.51,Durable,0.054,"Règle votée, à l'épreuve",Vallée:250,24
+4,C,6598.0,7653.0,980.0,980.0,677.0,0.75,1.0,1.45,Durable,0.035,Norme établie,Vallée:250,32
+5,C,6323.0,7595.0,990.0,990.0,716.0,0.75,1.0,1.38,Durable,0.017,Norme établie,Vallée:250,40
+6,C,3165.0,3909.0,980.0,980.0,672.0,0.5,1.0,1.46,Fragile,0.035,Norme établie,Vallée:250,48
+7,C,3053.0,4148.0,734.0,734.0,622.0,0.5,-1.0,1.18,Fragile,0.053,Motion en discussion,Vallée:-1,56
+8,C,2954.0,4370.0,709.0,709.0,609.0,0.25,-1.0,1.16,Fragile,0.053,Règle abandonnée,Vallée:-1,64
+9,C,3035.0,4575.0,535.0,515.0,616.0,0.0,-1.0,0.87,Fragile,0.042,Convergence sans règle votée : coïncidence possible,Vallée:-1,72
+10,C,2938.0,4762.0,704.0,616.0,607.0,0.25,-1.0,1.16,Fragile,0.052,Convergence sans règle votée : coïncidence possible,Vallée:-1,80
