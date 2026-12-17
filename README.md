@@ -1,6 +1,6 @@
 # FILETS — Le lac de Vellmor
 
-> 🎬 **Vidéo du scénario :** _LIEN À AJOUTER_
+> 🎬 **Vidéo du scénario :** https://youtu.be/s76K_rT3OmE
 
 **Question étudiée :** une norme de prélèvement partagée apparaît-elle avant l'effondrement du stock, et résiste-t-elle à la tentation ?
 
